@@ -70,6 +70,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Historial'), findsWidgets);
     expect(find.text('Rutina de prueba'), findsOneWidget);
+    await tester.tap(find.byTooltip('Entrenar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rutina de prueba'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Terminar entrenamiento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terminar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar en Historial'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rutina de prueba'), findsNWidgets(2));
   });
 
   testWidgets('selector y filtros conservan ancho móvil en escritorio', (tester) async {

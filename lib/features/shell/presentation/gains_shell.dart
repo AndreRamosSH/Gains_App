@@ -16,7 +16,7 @@ final homePreviewProvider = StateProvider<HomePreview>(
 );
 final previewThemeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
 final activeWorkoutProvider = StateProvider<WorkoutSessionController?>((ref) => null);
-final lastWorkoutProvider = StateProvider<WorkoutSummary?>((ref) => null);
+final workoutHistoryProvider = StateProvider<List<WorkoutSummary>>((ref) => []);
 
 Future<void> _showWorkout(BuildContext context, WidgetRef ref, WorkoutSessionController controller, bool femaleAvatar) async {
   final result = await Navigator.of(context).push<Object>(
@@ -33,7 +33,8 @@ Future<void> _showWorkout(BuildContext context, WidgetRef ref, WorkoutSessionCon
     ref.read(activeWorkoutProvider.notifier).state = null;
     controller.dispose();
     if (result is WorkoutSummary) {
-      ref.read(lastWorkoutProvider.notifier).state = result;
+      final history = ref.read(workoutHistoryProvider);
+      ref.read(workoutHistoryProvider.notifier).state = [result, ...history];
       ref.read(selectedTabProvider.notifier).state = 3;
     } else {
       ref.read(selectedTabProvider.notifier).state = 0;
@@ -125,7 +126,7 @@ class GainsShell extends ConsumerWidget {
     final preview = ref.watch(homePreviewProvider);
     final routines = ref.watch(routinesProvider);
     final session = ref.watch(activeWorkoutProvider);
-    final history = ref.watch(lastWorkoutProvider);
+    final history = ref.watch(workoutHistoryProvider);
     final p = context.gains;
     return Scaffold(
       body: Center(
@@ -158,8 +159,8 @@ class GainsShell extends ConsumerWidget {
                       : selected == 1
                       ? TrainingScreen(femaleAvatar: femaleAvatar, onOpenRoutine: (routine) => _openRoutine(context, ref, routine, femaleAvatar),
                           onStartRoutine: (routine) => _startRoutine(context, ref, routine, femaleAvatar), onCreateRoutine: () => _createRoutine(context, ref))
-                      : selected == 3 && history != null
-                      ? _HistoryPreview(summary: history)
+                      : selected == 3 && history.isNotEmpty
+                      ? _HistoryPreview(summaries: history)
                       : _PreviewPage(
                           title: labels[selected],
                           icon: icons[selected],
@@ -271,14 +272,15 @@ class _WorkoutPill extends StatelessWidget {
 }
 
 class _HistoryPreview extends StatelessWidget {
-  const _HistoryPreview({required this.summary});
-  final WorkoutSummary summary;
+  const _HistoryPreview({required this.summaries});
+  final List<WorkoutSummary> summaries;
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
     return ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 20), children: [
       Text('Historial', style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 20),
+      for (final summary in summaries) ...[
       Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: p.card, border: Border.all(color: p.border), borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(summary.routineName, style: Theme.of(context).textTheme.titleMedium),
@@ -287,6 +289,8 @@ class _HistoryPreview extends StatelessWidget {
           const SizedBox(height: 8),
           Text('Guardado durante esta vista previa', style: TextStyle(fontSize: 12, color: p.muted)),
         ])),
+      const SizedBox(height: 12),
+      ],
     ]);
   }
 }
