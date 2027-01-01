@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gains/design_system/gains_theme.dart';
+import 'package:gains/features/workout/data/workout_coachmark_provider.dart';
 import 'package:gains/features/workout/domain/workout_session.dart';
 import 'package:gains/features/workout/presentation/workout_screen.dart';
 
@@ -280,4 +282,255 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     c.dispose();
   });
+
+  testWidgets(
+    'coachmark aparece la primera vez en ProviderScope y se descarta con Omitir',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final c = WorkoutSessionController(
+        routineName: 'Espalda',
+        exercises: [exercise],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: GainsTheme.light,
+            home: WorkoutScreen(
+              controller: c,
+              onMinimize: () {},
+              onSave: (_) {},
+              onDiscard: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('workout-coachmark-overlay')),
+        findsOneWidget,
+      );
+      expect(find.text('2 DE 3'), findsOneWidget);
+      expect(find.text('Visualiza tu carga en vivo'), findsOneWidget);
+      expect(
+        find.text(
+          'Cambia a Carga para armar tu barra o polea sincronizada con cada serie.',
+        ),
+        findsOneWidget,
+      );
+      // El spotlight recorta el SegmentedControl real sin duplicar sus textos.
+      expect(find.text('Técnica'), findsOneWidget);
+      expect(find.text('Carga'), findsOneWidget);
+
+      final spotlightRect = tester.getRect(
+        find.byKey(const ValueKey('workout-coachmark-spotlight')),
+      );
+      final tooltipRect = tester.getRect(
+        find.byKey(const ValueKey('workout-coachmark-tooltip')),
+      );
+      expect(tooltipRect.top, closeTo(spotlightRect.bottom + 8, 1));
+      expect(tooltipRect.width, closeTo(300, 1));
+      expect(container.read(workoutCoachmarkSeenProvider), isFalse);
+
+      await tester.tap(find.byKey(const ValueKey('workout-coachmark-skip')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('workout-coachmark-overlay')),
+        findsNothing,
+      );
+      expect(c.showLoad, isFalse);
+      expect(container.read(workoutCoachmarkSeenProvider), isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      c.dispose();
+    },
+  );
+
+  testWidgets(
+    'coachmark cambia a vista Carga con Siguiente o tocando Carga en el spotlight',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // 1. Pulsando Siguiente cambia a Carga y guarda estado visto.
+      final container1 = ProviderContainer();
+      addTearDown(container1.dispose);
+      final c1 = WorkoutSessionController(
+        routineName: 'Espalda',
+        exercises: [exercise],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container1,
+          child: MaterialApp(
+            theme: GainsTheme.dark,
+            home: WorkoutScreen(
+              controller: c1,
+              onMinimize: () {},
+              onSave: (_) {},
+              onDiscard: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('workout-coachmark-overlay')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('workout-coachmark-next')));
+      await tester.pumpAndSettle();
+
+      expect(c1.showLoad, isTrue);
+      expect(
+        find.byKey(const ValueKey('workout-coachmark-overlay')),
+        findsNothing,
+      );
+      expect(container1.read(workoutCoachmarkSeenProvider), isTrue);
+      expect(find.text('8 placas × 5 kg'), findsOneWidget);
+
+      // 2. Pulsando Carga directamente en el spotlight también cambia y descarta.
+      await tester.pumpWidget(const SizedBox.shrink());
+      c1.dispose();
+      final container2 = ProviderContainer();
+      addTearDown(container2.dispose);
+      final c2 = WorkoutSessionController(
+        routineName: 'Espalda',
+        exercises: [exercise],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container2,
+          child: MaterialApp(
+            theme: GainsTheme.light,
+            home: WorkoutScreen(
+              controller: c2,
+              onMinimize: () {},
+              onSave: (_) {},
+              onDiscard: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Carga'));
+      await tester.pumpAndSettle();
+
+      expect(c2.showLoad, isTrue);
+      expect(
+        find.byKey(const ValueKey('workout-coachmark-overlay')),
+        findsNothing,
+      );
+      expect(container2.read(workoutCoachmarkSeenProvider), isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      c2.dispose();
+    },
+  );
+
+  testWidgets(
+    'coachmark y entrenamiento activo soportan modo oscuro, textos largos y escritorio',
+    (tester) async {
+      final longExercises = [
+        const WorkoutExercise(
+          id: 'long-1',
+          name:
+              'Press de banca inclinado con mancuernas en agarre neutro controlado',
+          muscle: 'Pecho superior',
+          equipment: 'Mancuernas',
+          sets: 2,
+          reps: 10,
+          weight: 22.5,
+          previousWeight: 20,
+        ),
+        const WorkoutExercise(
+          id: 'long-2',
+          name: 'Remo unilateral en polea baja con rotación escapular completa',
+          muscle: 'Espalda',
+          equipment: 'Polea',
+          sets: 2,
+          reps: 12,
+          weight: 35,
+        ),
+      ];
+
+      for (final size in const [
+        Size(320, 568),
+        Size(393, 852),
+        Size(1280, 800),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        final c = WorkoutSessionController(
+          routineName: 'Rutina de hipertrofia tren superior completo',
+          exercises: longExercises,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GainsTheme.dark,
+            home: WorkoutScreen(
+              controller: c,
+              showCoachmark: true,
+              onMinimize: () {},
+              onSave: (_) {},
+              onDiscard: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('workout-coachmark-tooltip')),
+          findsOneWidget,
+        );
+        final spotlightRect = tester.getRect(
+          find.byKey(const ValueKey('workout-coachmark-spotlight')),
+        );
+        final tooltipRect = tester.getRect(
+          find.byKey(const ValueKey('workout-coachmark-tooltip')),
+        );
+        expect(tooltipRect.left, greaterThanOrEqualTo(16));
+        expect(tooltipRect.right, lessThanOrEqualTo(size.width - 16 + 0.5));
+        expect(
+          tooltipRect.center.dx,
+          closeTo(spotlightRect.center.dx, size.width < 340 ? 20 : 2),
+        );
+        expect(tester.takeException(), isNull, reason: 'size=$size');
+
+        await tester.tap(find.byKey(const ValueKey('workout-coachmark-skip')));
+        await tester.pumpAndSettle();
+        c.toggleSet(0);
+        c.finish();
+        await tester.pumpAndSettle();
+        expect(find.text('¡Entreno Finalizado!'), findsOneWidget);
+        expect(find.text('Compartir'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('NUEVO RÉCORD (PR)'),
+          120,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('NUEVO RÉCORD (PR)'), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: 'summary size=$size');
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        c.dispose();
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
 }
