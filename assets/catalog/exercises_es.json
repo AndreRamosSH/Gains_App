@@ -1,0 +1,1592 @@
+[
+  {
+    "id": "pectorals/barbell-bench-press",
+    "name": "Press de banca con barra",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/barbell-incline-bench-press",
+    "name": "Press con barra, en banco inclinado",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/dumbbell-bench-press",
+    "name": "Press de banca con mancuerna",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/dumbbell-incline-bench-press",
+    "name": "Press con mancuerna, en banco inclinado",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/cable-standing-fly",
+    "name": "Apertura en polea, de pie",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/lever-seated-fly",
+    "name": "Apertura en máquina, sentado",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/chest-dip",
+    "name": "Fondo, pecho",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/dumbbell-fly",
+    "name": "Apertura con mancuerna",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/dumbbell-incline-fly",
+    "name": "Apertura inclinado con mancuerna",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/cable-low-fly",
+    "name": "Apertura en polea",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/smith-bench-press",
+    "name": "Press de banca en máquina Smith",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "smith",
+    "category": "strength",
+    "instructions": [
+      "Coloca la barra en la máquina Smith a la altura adecuada.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/smith-incline-bench-press",
+    "name": "Press en máquina Smith, en banco inclinado",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "smith",
+    "category": "strength",
+    "instructions": [
+      "Coloca la barra en la máquina Smith a la altura adecuada.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/lever-chest-press",
+    "name": "Press de pecho en máquina",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "pectorals/push-up",
+    "name": "Flexión",
+    "muscle": "pectorals",
+    "bodyPart": "chest",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa el pectoral antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "lats/pull-up",
+    "name": "Dominada",
+    "muscle": "lats",
+    "bodyPart": "back",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa los dorsales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "lats/chin-up",
+    "name": "Dominada supina",
+    "muscle": "lats",
+    "bodyPart": "back",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa los dorsales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "lats/cable-pulldown",
+    "name": "Jalón al pecho en polea",
+    "muscle": "lats",
+    "bodyPart": "back",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los dorsales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "upper-back/cable-seated-row",
+    "name": "Remo sentado en polea",
+    "muscle": "upper-back",
+    "bodyPart": "back",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa la espalda alta antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "upper-back/barbell-bent-over-row",
+    "name": "Remo inclinado con barra",
+    "muscle": "upper-back",
+    "bodyPart": "back",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa la espalda alta antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "upper-back/dumbbell-one-arm-bent-over-row",
+    "name": "Remo inclinado con mancuerna, a una mano",
+    "muscle": "upper-back",
+    "bodyPart": "back",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa la espalda alta antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "upper-back/lever-t-bar-row",
+    "name": "Remo en T en máquina",
+    "muscle": "upper-back",
+    "bodyPart": "back",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa la espalda alta antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "lats/cable-straight-arm-pulldown",
+    "name": "Jalón al pecho en polea, con brazo recto",
+    "muscle": "lats",
+    "bodyPart": "back",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los dorsales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "upper-back/lever-seated-row",
+    "name": "Remo sentado en máquina",
+    "muscle": "upper-back",
+    "bodyPart": "back",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa la espalda alta antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "lats/assisted-pull-up",
+    "name": "Dominada, asistido",
+    "muscle": "lats",
+    "bodyPart": "back",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa los dorsales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "upper-back/dumbbell-incline-row",
+    "name": "Remo inclinado con mancuerna",
+    "muscle": "upper-back",
+    "bodyPart": "back",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa la espalda alta antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "traps/barbell-shrug",
+    "name": "Encogimiento con barra",
+    "muscle": "traps",
+    "bodyPart": "back",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los trapecios antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "traps/dumbbell-shrug",
+    "name": "Encogimiento con mancuerna",
+    "muscle": "traps",
+    "bodyPart": "back",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los trapecios antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "spine/hyperextension",
+    "name": "Hyperextension",
+    "muscle": "spine",
+    "bodyPart": "back",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa la zona lumbar antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/dumbbell-seated-shoulder-press",
+    "name": "Press de hombros con mancuerna, sentado",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/barbell-seated-overhead-press",
+    "name": "Press sobre la cabeza con barra, sentado",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/dumbbell-lateral-raise",
+    "name": "Elevación lateral con mancuerna",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/cable-lateral-raise",
+    "name": "Elevación lateral en polea",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/dumbbell-reverse-fly",
+    "name": "Apertura inversa con mancuerna",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/cable-rear-delt-row-with-rope",
+    "name": "Remo de deltoides posterior en polea con cuerda",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/dumbbell-arnold-press",
+    "name": "Press Arnold con mancuerna",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/lever-shoulder-press",
+    "name": "Press de hombros en máquina",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/smith-shoulder-press",
+    "name": "Press de hombros en máquina Smith",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "smith",
+    "category": "strength",
+    "instructions": [
+      "Coloca la barra en la máquina Smith a la altura adecuada.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/lever-seated-reverse-fly",
+    "name": "Apertura inversa en máquina, sentado",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/dumbbell-front-raise",
+    "name": "Elevación frontal con mancuerna",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "delts/barbell-upright-row",
+    "name": "Remo al mentón con barra",
+    "muscle": "delts",
+    "bodyPart": "shoulders",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los hombros antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/barbell-curl",
+    "name": "Curl con barra",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/ez-barbell-curl",
+    "name": "Curl con barra Z",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "ez-bar",
+    "category": "strength",
+    "instructions": [
+      "Carga la barra Z con un peso adecuado y agárrala con firmeza.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/dumbbell-alternate-biceps-curl",
+    "name": "Curl de bíceps con mancuerna, alternado",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/dumbbell-hammer-curl",
+    "name": "Curl martillo con mancuerna",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/dumbbell-incline-biceps-curl",
+    "name": "Curl de bíceps inclinado con mancuerna",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/cable-curl",
+    "name": "Curl en polea",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/ez-barbell-close-grip-preacher-curl",
+    "name": "Curl predicador con barra Z, con agarre cerrado",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "ez-bar",
+    "category": "strength",
+    "instructions": [
+      "Carga la barra Z con un peso adecuado y agárrala con firmeza.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/dumbbell-concentration-curl",
+    "name": "Curl concentrado con mancuerna",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/cable-hammer-curl-with-rope",
+    "name": "Curl martillo en polea, con cuerda",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/lever-preacher-curl",
+    "name": "Curl predicador en máquina",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "biceps/ez-barbell-spider-curl",
+    "name": "Curl spider con barra Z",
+    "muscle": "biceps",
+    "bodyPart": "arms",
+    "equipment": "ez-bar",
+    "category": "strength",
+    "instructions": [
+      "Carga la barra Z con un peso adecuado y agárrala con firmeza.",
+      "Activa los bíceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/cable-pushdown-with-rope-attachment",
+    "name": "Pushdown en polea, con cuerda",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/cable-triceps-pushdown-v-bar",
+    "name": "Pushdown en polea con barra en V, tríceps",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/barbell-lying-triceps-extension-skull-crusher",
+    "name": "Extensión de tríceps con barra, tumbado, skull-crusher",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/cable-overhead-triceps-extension-rope-attachment",
+    "name": "Extensión de tríceps sobre la cabeza en polea con cuerda, attachment",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/dumbbell-seated-triceps-extension",
+    "name": "Extensión de tríceps con mancuerna, sentado",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/triceps-dip",
+    "name": "Fondo de tríceps",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/barbell-close-grip-bench-press",
+    "name": "Press de banca con barra, con agarre cerrado",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/bench-dip-knees-bent",
+    "name": "Fondo en banco, rodillas doblado",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/dumbbell-kickback",
+    "name": "Patada de tríceps con mancuerna",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "triceps/lever-seated-dip",
+    "name": "Fondo en máquina, sentado",
+    "muscle": "triceps",
+    "bodyPart": "arms",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los tríceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "forearms/barbell-palms-up-wrist-curl-over-a-bench",
+    "name": "Curl de muñeca con barra, con palmas hacia arriba, sobre banco",
+    "muscle": "forearms",
+    "bodyPart": "arms",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los antebrazos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "forearms/barbell-reverse-wrist-curl",
+    "name": "Curl de muñeca invertido con barra",
+    "muscle": "forearms",
+    "bodyPart": "arms",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los antebrazos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "forearms/dumbbell-one-arm-wrist-curl",
+    "name": "Curl de muñeca con mancuerna, a una mano",
+    "muscle": "forearms",
+    "bodyPart": "arms",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los antebrazos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/barbell-full-squat",
+    "name": "Sentadilla completa con barra",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/sled-45-leg-press",
+    "name": "Prensa de piernas a 45° en trineo",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "sled",
+    "category": "strength",
+    "instructions": [
+      "Prepara el equipo y adopta la postura inicial.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "quads/lever-leg-extension",
+    "name": "Extensión de cuádriceps en máquina",
+    "muscle": "quads",
+    "bodyPart": "legs",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los cuádriceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "quads/dumbbell-single-leg-split-squat",
+    "name": "Split squat con mancuerna, a una pierna",
+    "muscle": "quads",
+    "bodyPart": "legs",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los cuádriceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/barbell-front-squat",
+    "name": "Sentadilla frontal con barra",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/sled-hack-squat",
+    "name": "Hack squat en trineo",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/smith-squat",
+    "name": "Sentadilla en máquina Smith",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "smith",
+    "category": "strength",
+    "instructions": [
+      "Coloca la barra en la máquina Smith a la altura adecuada.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "quads/dumbbell-goblet-squat",
+    "name": "Sentadilla goblet con mancuerna",
+    "muscle": "quads",
+    "bodyPart": "legs",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los cuádriceps antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/dumbbell-lunge",
+    "name": "Zancada con mancuerna",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/dumbbell-step-up",
+    "name": "Step-up con mancuerna",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "hamstrings/lever-lying-leg-curl",
+    "name": "Curl femoral en máquina, tumbado",
+    "muscle": "hamstrings",
+    "bodyPart": "legs",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los isquiotibiales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "hamstrings/lever-seated-leg-curl",
+    "name": "Curl femoral en máquina, sentado",
+    "muscle": "hamstrings",
+    "bodyPart": "legs",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los isquiotibiales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/barbell-romanian-deadlift",
+    "name": "Peso muerto rumano con barra",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/dumbbell-romanian-deadlift",
+    "name": "Peso muerto rumano con mancuerna",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "hamstrings/barbell-straight-leg-deadlift",
+    "name": "Peso muerto con barra, con pierna recta",
+    "muscle": "hamstrings",
+    "bodyPart": "legs",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los isquiotibiales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "hamstrings/glute-ham-raise",
+    "name": "Glute ham raise",
+    "muscle": "hamstrings",
+    "bodyPart": "legs",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa los isquiotibiales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "hamstrings/lever-kneeling-leg-curl",
+    "name": "Curl femoral en máquina, de rodillas",
+    "muscle": "hamstrings",
+    "bodyPart": "legs",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los isquiotibiales antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/barbell-glute-bridge",
+    "name": "Puente de glúteos con barra",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/barbell-deadlift",
+    "name": "Peso muerto con barra",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/cable-standing-hip-extension",
+    "name": "Extensión en polea, de pie, cadera",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/barbell-sumo-deadlift",
+    "name": "Peso muerto sumo con barra",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "barbell",
+    "category": "strength",
+    "instructions": [
+      "Carga el peso adecuado en la barra y adopta la postura inicial.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/smith-deadlift",
+    "name": "Peso muerto en máquina Smith",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "smith",
+    "category": "strength",
+    "instructions": [
+      "Coloca la barra en la máquina Smith a la altura adecuada.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/low-glute-bridge-on-floor",
+    "name": "Puente de glúteos, bajo en el suelo",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "glutes/cable-pull-through-with-rope",
+    "name": "Pull through en polea, con cuerda",
+    "muscle": "glutes",
+    "bodyPart": "legs",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los glúteos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "calves/lever-standing-calf-raise",
+    "name": "Elevación de talones en máquina, de pie",
+    "muscle": "calves",
+    "bodyPart": "legs",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los gemelos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "calves/lever-seated-calf-raise",
+    "name": "Elevación de talones en máquina, sentado",
+    "muscle": "calves",
+    "bodyPart": "legs",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los gemelos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "calves/sled-calf-press-on-leg-press",
+    "name": "Press de gemelo en prensa con trineo",
+    "muscle": "calves",
+    "bodyPart": "legs",
+    "equipment": "sled",
+    "category": "strength",
+    "instructions": [
+      "Prepara el equipo y adopta la postura inicial.",
+      "Activa los gemelos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "calves/dumbbell-single-leg-calf-raise",
+    "name": "Elevación de talones con mancuerna, a una pierna",
+    "muscle": "calves",
+    "bodyPart": "legs",
+    "equipment": "dumbbell",
+    "category": "strength",
+    "instructions": [
+      "Coge una mancuerna en cada mano (o la indicada) con un peso adecuado.",
+      "Activa los gemelos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "calves/smith-standing-leg-calf-raise",
+    "name": "Elevación de talones en máquina Smith, de pie, pierna",
+    "muscle": "calves",
+    "bodyPart": "legs",
+    "equipment": "smith",
+    "category": "strength",
+    "instructions": [
+      "Coloca la barra en la máquina Smith a la altura adecuada.",
+      "Activa los gemelos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "calves/donkey-calf-raise",
+    "name": "Elevación de talones burro",
+    "muscle": "calves",
+    "bodyPart": "legs",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa los gemelos antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abductors/lever-seated-hip-abduction",
+    "name": "Abducción de cadera en máquina, sentado",
+    "muscle": "abductors",
+    "bodyPart": "legs",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los abductores antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "adductors/lever-seated-hip-adduction",
+    "name": "Aducción de cadera en máquina, sentado",
+    "muscle": "adductors",
+    "bodyPart": "legs",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa los aductores antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "adductors/cable-hip-adduction",
+    "name": "Aducción de cadera en polea",
+    "muscle": "adductors",
+    "bodyPart": "legs",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa los aductores antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abs/hanging-leg-raise",
+    "name": "Elevación de piernas en barra",
+    "muscle": "abs",
+    "bodyPart": "core",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa el core antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abs/cable-kneeling-crunch",
+    "name": "Crunch en polea, de rodillas",
+    "muscle": "abs",
+    "bodyPart": "core",
+    "equipment": "cable",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la polea a la altura indicada y selecciona el peso.",
+      "Activa el core antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abs/captains-chair-straight-leg-raise",
+    "name": "Elevación de piernas rectas en silla del capitán",
+    "muscle": "abs",
+    "bodyPart": "core",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa el core antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abs/wheel-rollerout",
+    "name": "Rueda abdominal",
+    "muscle": "abs",
+    "bodyPart": "core",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa el core antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abs/crunch-floor",
+    "name": "Crunch, suelo",
+    "muscle": "abs",
+    "bodyPart": "core",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa el core antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abs/weighted-front-plank",
+    "name": "Plancha, con peso frontal",
+    "muscle": "abs",
+    "bodyPart": "core",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa el core antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abs/russian-twist",
+    "name": "Russian twist",
+    "muscle": "abs",
+    "bodyPart": "core",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa el core antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abs/decline-sit-up",
+    "name": "Abdominal declinado",
+    "muscle": "abs",
+    "bodyPart": "core",
+    "equipment": "bodyweight",
+    "category": "strength",
+    "instructions": [
+      "Adopta la postura inicial con buena alineación corporal.",
+      "Activa el core antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  },
+  {
+    "id": "abs/lever-seated-crunch",
+    "name": "Crunch en máquina, sentado",
+    "muscle": "abs",
+    "bodyPart": "core",
+    "equipment": "lever",
+    "category": "strength",
+    "instructions": [
+      "Ajusta la máquina a tu medida y selecciona la carga.",
+      "Activa el core antes de iniciar el movimiento.",
+      "Realiza el movimiento de forma controlada manteniendo la técnica.",
+      "Vuelve a la posición inicial controlando la fase excéntrica.",
+      "Mantén la respiración: exhala en el esfuerzo, inhala al volver."
+    ]
+  }
+]
