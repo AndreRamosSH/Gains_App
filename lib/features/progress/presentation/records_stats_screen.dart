@@ -23,6 +23,7 @@ class _RecordsStatsScreenState extends ConsumerState<RecordsStatsScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final records = ref.watch(personalRecordsProvider);
     final unit = ref.watch(userSettingsProvider.select((s) => s.weightUnit));
     final now = DateTime.now();
@@ -80,6 +81,7 @@ class _RecordsStatsScreenState extends ConsumerState<RecordsStatsScreen> {
                   child: Row(
                     children: [
                       Container(
+                        key: const Key('records_trophy_badge'),
                         width: 44,
                         height: 44,
                         alignment: Alignment.center,
@@ -87,10 +89,10 @@ class _RecordsStatsScreenState extends ConsumerState<RecordsStatsScreen> {
                           color: p.gold,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const HugeIcon(
+                        child: HugeIcon(
                           icon: HugeIcons.strokeRoundedChampion,
                           size: 22,
-                          color: Colors.white,
+                          color: isDark ? const Color(0xff0f172a) : Colors.white,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -116,7 +118,7 @@ class _RecordsStatsScreenState extends ConsumerState<RecordsStatsScreen> {
                               latest == null
                                   ? 'Supera tus pesos previos al entrenar.'
                                   : _latestSummary(latest, unit),
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 14,
@@ -157,7 +159,7 @@ class _RecordsStatsScreenState extends ConsumerState<RecordsStatsScreen> {
                         HugeIcon(
                           icon: HugeIcons.strokeRoundedAward01,
                           size: 32,
-                          color: p.muted,
+                          color: progressMutedColor(context),
                         ),
                         const SizedBox(height: 10),
                         Text(
@@ -326,7 +328,7 @@ class _RecordCard extends StatelessWidget {
                   fontSize: 12,
                   height: 14 / 12,
                   fontWeight: FontWeight.bold,
-                  color: p.muted,
+                  color: progressMutedColor(context),
                 ),
               ),
             ],

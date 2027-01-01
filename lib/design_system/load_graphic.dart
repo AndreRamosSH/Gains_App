@@ -1,21 +1,52 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../features/profile/data/profile_store.dart';
+import '../features/profile/domain/user_profile.dart';
 import 'gains_theme.dart';
 
-/// Presentación compartida de cargas. El peso de las mancuernas es por unidad.
+/// Presentación compartida de cargas. El peso interno está en kg; el peso de
+/// las mancuernas es por unidad.
 class GainsLoadGraphic extends StatelessWidget {
   const GainsLoadGraphic({
     super.key,
     required this.equipment,
     required this.weight,
     this.isPersonalRecord = false,
+    this.unit,
   });
   final String equipment;
   final double weight;
   final bool isPersonalRecord;
 
+  /// Unidad de visualización opcional; si es `null` lee `userSettingsProvider`
+  /// cuando existe `ProviderScope` y usa `WeightUnit.kg` en caso contrario.
+  final WeightUnit? unit;
+
   @override
   Widget build(BuildContext context) {
+    if (unit != null) {
+      return _buildGraphic(context, unit!);
+    }
+    final hasProviderScope =
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+        null;
+    if (hasProviderScope) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final activeUnit = ref.watch(
+            userSettingsProvider.select((s) => s.weightUnit),
+          );
+          return _buildGraphic(context, activeUnit);
+        },
+      );
+    }
+    return _buildGraphic(context, WeightUnit.kg);
+  }
+
+  Widget _buildGraphic(BuildContext context, WeightUnit activeUnit) {
     final p = context.gains;
     final color = isPersonalRecord ? p.gold : p.primary;
     return Container(
@@ -29,12 +60,14 @@ class GainsLoadGraphic extends StatelessWidget {
       child: equipment == 'Polea'
           ? _CableGraphic(
               weight: weight,
+              unit: activeUnit,
               color: color,
               isPersonalRecord: isPersonalRecord,
             )
           : _HorizontalGraphic(
               equipment: equipment,
               weight: weight,
+              unit: activeUnit,
               color: color,
               isPersonalRecord: isPersonalRecord,
             ),
@@ -45,17 +78,37 @@ class GainsLoadGraphic extends StatelessWidget {
 class _CableGraphic extends StatelessWidget {
   const _CableGraphic({
     required this.weight,
+    required this.unit,
     required this.color,
     required this.isPersonalRecord,
   });
   final double weight;
+  final WeightUnit unit;
   final Color color;
   final bool isPersonalRecord;
+
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    final selected = (weight / 5).floor().clamp(0, 10);
-    final fraction = weight - (weight / 5).floor() * 5;
+    final display = (convertWeight(weight, unit) * 10).round() / 10.0;
+    final plateStep = unit == WeightUnit.kg ? 5.0 : 10.0;
+    final halfPlate = plateStep / 2;
+    final maxStack = plateStep * 10;
+    final plates = (display / plateStep).floor();
+    final selected = plates.clamp(0, 10);
+    final fraction = display - plates * plateStep;
+    final plateStepLabel = unit == WeightUnit.kg ? '5 kg' : '10 lb';
+    final halfPlateLabel = unit == WeightUnit.kg ? '2.5 kg' : '5 lb';
+    final plateWord = plates == 1 ? 'placa' : 'placas';
+    final detail = display <= 0
+        ? 'Sin carga'
+        : display > maxStack
+        ? 'Vista limitada a 10 placas'
+        : '$plates $plateWord × $plateStepLabel${(fraction - halfPlate).abs() < 0.05
+              ? ' + $halfPlateLabel'
+              : fraction.abs() >= 0.05
+              ? ' (aprox.)'
+              : ''}';
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -115,7 +168,12 @@ class _CableGraphic extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  '${weight.toStringAsFixed(1)} kg',
+                  formatWeight(
+                    weight,
+                    unit,
+                    decimals: 1,
+                    trimTrailingZero: false,
+                  ),
                   style: TextStyle(
                     fontFamily: 'Space Mono',
                     color: p.text,
@@ -125,18 +183,7 @@ class _CableGraphic extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                weight == 0
-                    ? 'Sin carga'
-                    : weight > 50
-                    ? 'Vista limitada a 10 placas'
-                    : '${(weight / 5).floor()} placas × 5 kg${fraction == 2.5
-                          ? ' + 2.5 kg'
-                          : fraction != 0
-                          ? ' (aprox.)'
-                          : ''}',
-                style: TextStyle(color: p.secondary, fontSize: 12),
-              ),
+              Text(detail, style: TextStyle(color: p.secondary, fontSize: 12)),
             ],
           ),
         ),
@@ -149,27 +196,32 @@ class _HorizontalGraphic extends StatelessWidget {
   const _HorizontalGraphic({
     required this.equipment,
     required this.weight,
+    required this.unit,
     required this.color,
     required this.isPersonalRecord,
   });
   final String equipment;
   final double weight;
+  final WeightUnit unit;
   final Color color;
   final bool isPersonalRecord;
+
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
     final dumbbell = equipment == 'Mancuernas';
     final machine = equipment == 'Máquina';
-    final perSide = machine
-        ? weight / 2
-        : dumbbell
-        ? math.max(0.0, (weight - 2) / 2)
-        : math.max(0.0, (weight - 20) / 2);
-    final base = dumbbell ? 2.0 : 20.0;
+    final display = (convertWeight(weight, unit) * 10).round() / 10.0;
+    final base = unit == WeightUnit.kg
+        ? (dumbbell ? 2.0 : 20.0)
+        : (dumbbell ? 5.0 : 45.0);
+    final perSide = machine ? display / 2 : math.max(0.0, (display - base) / 2);
     var remaining = perSide;
+    final availablePlates = unit == WeightUnit.kg
+        ? const [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25]
+        : const [45.0, 35.0, 25.0, 10.0, 5.0, 2.5];
     final plateSizes = <double>[];
-    for (final size in [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25]) {
+    for (final size in availablePlates) {
       while (remaining + 0.0001 >= size && plateSizes.length < 7) {
         plateSizes.add(size);
         remaining -= size;
@@ -178,15 +230,23 @@ class _HorizontalGraphic extends StatelessWidget {
     final title = machine
         ? 'MÁQUINA · 2 PIVOTES'
         : dumbbell
-        ? 'Par (×2) · Mango 2 kg'
-        : 'Barra 20 kg';
+        ? (unit == WeightUnit.kg
+              ? 'Par (×2) · Mango 2 kg'
+              : 'Par (×2) · Mango 5 lb')
+        : (unit == WeightUnit.kg ? 'Barra 20 kg' : 'Barra 45 lb');
+    final formattedTotal = formatWeight(
+      weight,
+      unit,
+      decimals: 1,
+      trimTrailingZero: false,
+    );
     final detail = machine
-        ? 'Total: ${weight.toStringAsFixed(1)} kg'
-        : weight == 0
+        ? 'Total: $formattedTotal'
+        : display <= 0
         ? 'Sin carga configurada'
-        : weight < base
+        : display < base
         ? 'Carga inferior ${dumbbell ? 'al mango' : 'a la barra'}'
-        : '${perSide.toStringAsFixed(1)} kg por lado${remaining > .001 ? ' ≈' : ''}';
+        : '${perSide.toStringAsFixed(1)} ${unit.label} por lado${remaining > .001 ? ' ≈' : ''}';
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -277,7 +337,9 @@ class _HorizontalGraphic extends StatelessWidget {
                           left: math.max(2, graphicWidth / 2 - 45 - i * 10),
                           child: _Plate(
                             color: color,
-                            size: plateSizes[i],
+                            size: unit == WeightUnit.lb
+                                ? plateSizes[i] * 0.55
+                                : plateSizes[i],
                             index: i,
                           ),
                         ),
@@ -285,7 +347,9 @@ class _HorizontalGraphic extends StatelessWidget {
                           right: math.max(2, graphicWidth / 2 - 45 - i * 10),
                           child: _Plate(
                             color: color,
-                            size: plateSizes[i],
+                            size: unit == WeightUnit.lb
+                                ? plateSizes[i] * 0.55
+                                : plateSizes[i],
                             index: i,
                           ),
                         ),
@@ -297,15 +361,18 @@ class _HorizontalGraphic extends StatelessWidget {
             ),
           ),
         ),
-        Text(
-          dumbbell
-              ? '${weight.toStringAsFixed(1)} kg c/u · Total: ${(weight * 2).toStringAsFixed(1)} kg'
-              : '${!machine && weight < base ? 'Carga configurada' : 'Total'}: ${weight.toStringAsFixed(1)} kg',
-          style: TextStyle(
-            fontFamily: 'Space Mono',
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: isPersonalRecord ? p.gold : p.text,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            dumbbell
+                ? '$formattedTotal c/u · Total: ${formatWeight(weight * 2, unit, decimals: 1, trimTrailingZero: false)}'
+                : '${!machine && display < base ? 'Carga configurada' : 'Total'}: $formattedTotal',
+            style: TextStyle(
+              fontFamily: 'Space Mono',
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: isPersonalRecord ? p.gold : p.text,
+            ),
           ),
         ),
       ],

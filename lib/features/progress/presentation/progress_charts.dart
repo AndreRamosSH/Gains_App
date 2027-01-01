@@ -7,6 +7,15 @@ import '../../../design_system/gains_theme.dart';
 import '../../profile/domain/user_profile.dart';
 import 'progress_helpers.dart';
 
+/// Color de texto atenuado legible en ambos temas (eleva `p.muted` a
+/// `p.secondary` en modo oscuro para mantener buen contraste sobre tarjetas).
+Color progressMutedColor(BuildContext context) {
+  final p = context.gains;
+  return Theme.of(context).brightness == Brightness.dark
+      ? p.secondary
+      : p.muted;
+}
+
 /// Contenedor estándar de tarjetas en Progreso y sus pantallas de detalle.
 class ProgressCard extends StatelessWidget {
   const ProgressCard({
@@ -85,26 +94,32 @@ class ProgressAppBar extends StatelessWidget {
     final p = context.gains;
     return Row(
       children: [
-        Tooltip(
-          message: 'Volver',
-          child: Material(
-            color: p.elevated,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              onTap: onBack ?? () => Navigator.of(context).maybePop(),
+        Semantics(
+          container: true,
+          button: true,
+          label: 'Volver',
+          child: Tooltip(
+            message: 'Volver',
+            excludeFromSemantics: true,
+            child: Material(
+              color: p.elevated,
               borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border.all(color: p.border),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowLeft01,
-                  size: 20,
-                  color: p.text,
+              child: InkWell(
+                onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: p.border),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedArrowLeft01,
+                    size: 20,
+                    color: p.text,
+                  ),
                 ),
               ),
             ),
@@ -171,7 +186,9 @@ class SegmentedPeriodToggle extends StatelessWidget {
                       fontWeight: i == selectedIndex
                           ? FontWeight.w600
                           : FontWeight.w400,
-                      color: i == selectedIndex ? Colors.white : p.muted,
+                      color: i == selectedIndex
+                          ? Colors.white
+                          : progressMutedColor(context),
                     ),
                   ),
                 ),
@@ -360,7 +377,7 @@ class _TrackBarColumn extends StatelessWidget {
             fontSize: 13,
             height: 16 / 13,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? p.text : p.muted,
+            color: selected ? p.text : progressMutedColor(context),
           ),
         ),
       ],
@@ -475,7 +492,7 @@ class WeightTrendLineChart extends StatelessWidget {
                             fontFamily: 'Space Mono',
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: p.muted,
+                            color: progressMutedColor(context),
                           ),
                         ),
                     ],
@@ -499,7 +516,7 @@ class WeightTrendLineChart extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         height: 16 / 12,
-                        color: p.muted,
+                        color: progressMutedColor(context),
                       ),
                     ),
                   ),

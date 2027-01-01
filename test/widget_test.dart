@@ -59,4 +59,27 @@ void main() {
     expect(find.text('Crear primera rutina'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Home trunca con ellipsis el saludo para nombres largos', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const longName = 'Alejandro Maximiliano Domínguez Villalobos Santamaría';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: GainsTheme.light,
+        home: const Scaffold(body: HomeScreen(name: longName)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final greeting = tester.widget<Text>(find.text('Buenos días, $longName'));
+    expect(greeting.maxLines, 2);
+    expect(greeting.overflow, TextOverflow.ellipsis);
+    expect(tester.takeException(), isNull);
+  });
 }

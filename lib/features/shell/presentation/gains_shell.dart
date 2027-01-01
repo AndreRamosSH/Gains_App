@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../history/data/history_store.dart';
 import '../../history/presentation/history_screen.dart';
@@ -64,26 +65,17 @@ Future<void> _startRoutine(
 ) async {
   final active = ref.read(activeWorkoutProvider);
   if (active != null) {
-    final resume = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Entrenamiento activo'),
-        content: const Text(
+    final resume = await showGainsConfirmDialog(
+      context,
+      dialogKey: const ValueKey('active-workout-confirm-dialog'),
+      title: 'Entrenamiento activo',
+      message:
           'Ya tienes una sesión en curso. Puedes continuarla antes de iniciar otra.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Continuar sesión'),
-          ),
-        ],
-      ),
+      cancelLabel: 'Cancelar',
+      confirmLabel: 'Continuar',
+      variant: GainsConfirmVariant.primary,
     );
-    if (resume == true && context.mounted) {
+    if (resume && context.mounted) {
       await _showWorkout(context, ref, active, femaleAvatar);
     }
     return;
@@ -300,6 +292,7 @@ class GainsShell extends ConsumerWidget {
                         final active = index == selected;
                         return Tooltip(
                           message: labels[index],
+                          excludeFromSemantics: true,
                           child: Semantics(
                             selected: active,
                             button: true,

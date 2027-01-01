@@ -1,13 +1,26 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hugeicons/hugeicons.dart';
+import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../data/routines_store.dart';
 import '../domain/routine_models.dart';
 import 'configure_exercise.dart';
 import 'exercise_picker.dart';
 import 'routine_widgets.dart';
+
+/// Formatea la duración estimada de una rutina en formato `'45 min'`, `'1 h'`
+/// o `'1 h 20 min'`.
+String formatRoutineDuration(int totalSets) {
+  final minutes = (totalSets * 5).clamp(5, 999);
+  final hours = minutes ~/ 60;
+  final rem = minutes % 60;
+  if (hours == 0) return '$rem min';
+  if (rem == 0) return '$hours h';
+  return '$hours h $rem min';
+}
 
 class TrainingScreen extends ConsumerWidget {
   const TrainingScreen({
@@ -24,10 +37,14 @@ class TrainingScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.gains;
     final routines = ref.watch(routinesProvider);
+    final topPadding = math.max(
+      24.0,
+      48 - MediaQuery.viewPaddingOf(context).top,
+    );
     return Stack(
       children: [
         ListView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 88),
+          padding: EdgeInsets.fromLTRB(20, topPadding, 20, 88),
           children: [
             Row(
               children: [
@@ -60,7 +77,7 @@ class TrainingScreen extends ConsumerWidget {
                         ])
                       : null,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -69,8 +86,11 @@ class TrainingScreen extends ConsumerWidget {
                         'Entrenamiento',
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
+                      const SizedBox(height: 4),
                       Text(
-                        'NO PAIN NO GAIN',
+                        routines.isEmpty
+                            ? 'COMIENZA TU CAMINO'
+                            : 'NO PAIN NO GAIN',
                         style: TextStyle(fontSize: 14, color: p.secondary),
                       ),
                     ],
@@ -80,34 +100,15 @@ class TrainingScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 20),
             if (routines.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 70),
-                child: Column(
-                  children: [
-                    Image.asset(
-                      'assets/figma/cat_${femaleAvatar ? 'female' : 'male'}_ready.png',
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.contain,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Aún no tienes rutinas',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Crea tu primera rutina y empieza a entrenar.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: p.secondary),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: onCreateRoutine,
-                      child: const Text('Crear rutina'),
-                    ),
-                  ],
-                ),
+              GainsEmptyState(
+                showCatAvatar: true,
+                femaleAvatar: femaleAvatar,
+                title: 'Tu biblioteca está vacía',
+                subtitle:
+                    'Arma tu primera rutina eligiendo ejercicios del catálogo offline.',
+                actionLabel: 'Crear rutina',
+                onAction: onCreateRoutine,
+                padding: const EdgeInsets.fromLTRB(12, 64, 12, 24),
               )
             else
               for (final routine in routines) ...[
@@ -218,26 +219,19 @@ class RoutineDetailScreen extends ConsumerWidget {
                         onSelected: (value) async {
                           if (value == 'edit') await edit();
                           if (value == 'delete' && context.mounted) {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Eliminar rutina'),
-                                content: Text(
-                                  '¿Quieres eliminar ${routine.name}?',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx, false),
-                                    child: const Text('Cancelar'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx, true),
-                                    child: const Text('Eliminar'),
-                                  ),
-                                ],
+                            final ok = await showGainsConfirmDialog(
+                              context,
+                              dialogKey: const ValueKey(
+                                'delete-routine-confirm-dialog',
                               ),
+                              title: 'Eliminar rutina',
+                              message:
+                                  '¿Seguro que deseas eliminar "${routine.name}"? Esta acción no se puede deshacer.',
+                              confirmLabel: 'Eliminar',
+                              cancelLabel: 'Cancelar',
+                              variant: GainsConfirmVariant.danger,
                             );
-                            if (ok == true && context.mounted) {
+                            if (ok && context.mounted) {
                               ref
                                   .read(routinesProvider.notifier)
                                   .remove(routine.id);
@@ -314,8 +308,9 @@ class RoutineDetailScreen extends ConsumerWidget {
                                 ),
                                 _SummaryLabel(
                                   icon: HugeIcons.strokeRoundedTimer02,
-                                  text:
-                                      '${(routine.totalSets * 5).clamp(5, 999)} min',
+                                  text: formatRoutineDuration(
+                                    routine.totalSets,
+                                  ),
                                 ),
                               ],
                             ),
@@ -337,6 +332,14 @@ class RoutineDetailScreen extends ConsumerWidget {
                             ),
                           ),
                           TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: p.primary,
+                              textStyle: const TextStyle(
+                                fontFamily: 'DM Sans',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             onPressed: edit,
                             child: const Text('+ Añadir'),
                           ),
@@ -379,21 +382,25 @@ class _SummaryLabel extends StatelessWidget {
   final List<List<dynamic>> icon;
   final String text;
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      HugeIcon(icon: icon, size: 14, color: context.gains.muted),
-      const SizedBox(width: 4),
-      Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: context.gains.text,
+  Widget build(BuildContext context) {
+    final p = context.gains;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HugeIcon(icon: icon, size: 14, color: isDark ? p.secondary : p.muted),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: p.text,
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class RoutineEditorScreen extends StatefulWidget {
@@ -473,10 +480,16 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
                   child: Row(
                     children: [
-                      GainsIconButton(
-                        icon: HugeIcons.strokeRoundedArrowLeft01,
-                        label: 'Volver',
-                        onTap: () => Navigator.pop(context),
+                      SizedBox(
+                        width: 68,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: GainsIconButton(
+                            icon: HugeIcons.strokeRoundedArrowLeft01,
+                            label: 'Volver',
+                            onTap: () => Navigator.pop(context),
+                          ),
+                        ),
                       ),
                       Expanded(
                         child: Text(
@@ -484,17 +497,39 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
                               ? 'Nueva Rutina'
                               : 'Editar Rutina',
                           textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
-                      TextButton(
-                        onPressed: () => setState(() {
-                          name.clear();
-                          focus.clear();
-                          exercises.clear();
-                          error = null;
-                        }),
-                        child: const Text('Limpiar'),
+                      SizedBox(
+                        width: 68,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: p.secondary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 8,
+                              ),
+                              minimumSize: const Size(0, 40),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              textStyle: const TextStyle(
+                                fontFamily: 'DM Sans',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            onPressed: () => setState(() {
+                              name.clear();
+                              focus.clear();
+                              exercises.clear();
+                              error = null;
+                            }),
+                            child: const Text('Limpiar'),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -687,13 +722,14 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 12),
                       if (exercises.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 30),
                           child: Center(
                             child: Text(
                               'Añade ejercicios a tu rutina',
-                              style: TextStyle(color: p.muted),
+                              style: TextStyle(color: p.secondary),
                             ),
                           ),
                         ),
@@ -750,16 +786,19 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
                           );
                         },
                       ),
-                      Text(
-                        'Toca un ejercicio para configurar metas · Mantén pulsado para ordenar',
-                        style: TextStyle(fontSize: 14, color: p.muted),
-                      ),
+                      if (exercises.isNotEmpty)
+                        Text(
+                          'Toca un ejercicio para configurar metas · Mantén pulsado para ordenar',
+                          style: TextStyle(fontSize: 14, color: p.secondary),
+                        ),
                       if (error != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
                           child: Text(
                             error!,
-                            style: const TextStyle(color: Colors.red),
+                            style: TextStyle(
+                              color: routineDangerColor(context),
+                            ),
                           ),
                         ),
                     ],

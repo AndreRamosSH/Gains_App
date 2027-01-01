@@ -102,7 +102,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     backgroundColor: _p(context).background,
     body: Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(maxWidth: 393),
         child: SafeArea(
           child: switch (step) {
             0 => _Splash(),
@@ -748,28 +748,35 @@ class _TourBarbell extends StatelessWidget {
       ),
       SizedBox(height: 14),
       Row(
-        children: ['+20', '+10', '+5', '+2.5', '+1.25', '−']
-            .map(
-              (label) => Expanded(
-                child: Container(
-                  height: 38,
-                  margin: EdgeInsets.only(right: 6),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: label == '−'
-                        ? _p(context).card
-                        : _p(context).elevated,
-                    border: Border.all(color: _p(context).border),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    label,
-                    style: _metric(context).copyWith(fontSize: 11),
-                  ),
+        children: [
+          for (final (i, label) in const [
+            '+20',
+            '+10',
+            '+5',
+            '+2.5',
+            '+1.25',
+            '−',
+          ].indexed) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: label == '−'
+                      ? _p(context).card
+                      : _p(context).elevated,
+                  border: Border.all(color: _p(context).border),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  label,
+                  style: _metric(context).copyWith(fontSize: 11),
                 ),
               ),
-            )
-            .toList(),
+            ),
+          ],
+        ],
       ),
     ],
   );
@@ -816,108 +823,118 @@ class _BarbellPainter extends CustomPainter {
 class _TourRecord extends StatelessWidget {
   const _TourRecord();
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Color(0xff392815)
-              : Color(0xfffff7ed),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Color(0xffea580c)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '★ NUEVO RÉCORD PERSONAL',
-              style: _metric(
-                context,
-              ).copyWith(fontSize: 10, color: Color(0xffc75b00)),
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = _p(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? Color(0xff392815) : Color(0xfffff7ed),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? palette.gold.withValues(alpha: .6) : Color(0xffea580c),
             ),
-            SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Jalón al pecho',
-                      style: TextStyle(
-                        color: _p(context).text,
-                        fontWeight: FontWeight.w500,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '★ NUEVO RÉCORD PERSONAL',
+                style: _metric(context).copyWith(
+                  fontSize: 10,
+                  color: isDark ? palette.gold : Color(0xffc75b00),
+                ),
+              ),
+              SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Jalón al pecho',
+                        style: TextStyle(
+                          color: palette.text,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      '45.0 kg',
-                      style: _metric(
-                        context,
-                      ).copyWith(fontSize: 18, color: Color(0xffd97706)),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '45.0 kg',
+                        style: _metric(
+                          context,
+                        ).copyWith(fontSize: 18, color: palette.gold),
+                      ),
                     ),
                   ),
+                ],
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Previo: 40.0 kg × 10  ·  +5.0 kg superado',
+                style: TextStyle(fontSize: 12, color: palette.secondary),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: 18),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            key: const ValueKey('tour-record-row'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '1',
+                style: TextStyle(
+                  color: palette.secondary,
+                  fontWeight: FontWeight.bold,
                 ),
-              ],
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Previo: 40.0 kg × 10  ·  +5.0 kg superado',
-              style: TextStyle(fontSize: 12, color: _p(context).secondary),
-            ),
-          ],
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '40 kg × 10',
+                style: TextStyle(
+                  color: isDark ? palette.secondary : palette.muted,
+                  decoration: TextDecoration.lineThrough,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _recordCell(context, '40.0'),
+              const SizedBox(width: 8),
+              _recordCell(context, '10'),
+              const SizedBox(width: 8),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Color(0xff059669),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedTick01,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      SizedBox(height: 18),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '1',
-              style: TextStyle(
-                color: _p(context).secondary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              '40 kg × 10',
-              style: TextStyle(
-                color: _p(context).muted,
-                decoration: TextDecoration.lineThrough,
-                fontSize: 12,
-              ),
-            ),
-            _recordCell(context, '40.0'),
-            _recordCell(context, '10'),
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Color(0xff059669),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: HugeIcon(
-                icon: HugeIcons.strokeRoundedTick01,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
   Widget _recordCell(BuildContext context, String s) => Container(
     padding: EdgeInsets.all(10),
     decoration: BoxDecoration(
@@ -943,7 +960,7 @@ class _TourOffline extends StatelessWidget {
       Container(
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
-          color: Color(0xffe4edff),
+          color: _p(context).primary.withValues(alpha: .15),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -995,7 +1012,7 @@ class _TourOffline extends StatelessWidget {
                 '· 4 DÍAS RACHA',
                 style: TextStyle(
                   fontSize: 11,
-                  color: Color(0xffd97706),
+                  color: _p(context).gold,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1097,7 +1114,11 @@ class _AvatarPicker extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
-                          color: active ? _p(context).text : _p(context).muted,
+                          color: active
+                              ? _p(context).text
+                              : (Theme.of(context).brightness == Brightness.dark
+                                  ? _p(context).secondary
+                                  : _p(context).muted),
                         ),
                       ),
                     ),
@@ -1196,9 +1217,13 @@ class _NumberWheelState extends State<_NumberWheel> {
                               : 16,
                           color: distance == 0
                               ? _p(context).text
-                              : distance == 1
-                              ? _p(context).muted
-                              : _p(context).muted,
+                              : Theme.of(context).brightness == Brightness.dark
+                              ? (distance == 1
+                                  ? _p(context).secondary
+                                  : _p(context).secondary.withValues(alpha: .72))
+                              : (distance == 1
+                                  ? _p(context).secondary
+                                  : _p(context).muted),
                         ),
                       ),
                       if (distance == 0) ...[
@@ -1268,7 +1293,7 @@ class _WeightPicker extends StatelessWidget {
         Container(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: Color(0xffe4edff),
+            color: _p(context).primary.withValues(alpha: .15),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
@@ -1329,7 +1354,11 @@ class _WeightPicker extends StatelessWidget {
                       (value - details.delta.dx / 40).clamp(30.0, 300.0),
                     ),
                     child: CustomPaint(
-                      painter: _RulerPainter(value, _p(context)),
+                      painter: _RulerPainter(
+                        value,
+                        _p(context),
+                        isDark: Theme.of(context).brightness == Brightness.dark,
+                      ),
                       child: SizedBox(
                         width: double.infinity,
                         height: double.infinity,
@@ -1349,7 +1378,9 @@ class _WeightPicker extends StatelessWidget {
                           fontSize: 11,
                           color: i == 2
                               ? _p(context).primary
-                              : _p(context).muted,
+                              : (Theme.of(context).brightness == Brightness.dark
+                                  ? _p(context).secondary
+                                  : _p(context).muted),
                         ),
                       ),
                     ),
@@ -1365,19 +1396,25 @@ class _WeightPicker extends StatelessWidget {
 }
 
 class _RulerPainter extends CustomPainter {
-  const _RulerPainter(this.value, this.palette);
+  const _RulerPainter(this.value, this.palette, {required this.isDark});
   final GainsPalette palette;
   final double value;
+  final bool isDark;
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.width / 2;
     final delta = value - value.round();
-    final p = Paint()..strokeWidth = 2;
+    final majorColor = palette.secondary;
+    final minorColor = isDark
+        ? palette.secondary.withValues(alpha: .45)
+        : palette.muted;
+    final p = Paint()..strokeCap = StrokeCap.round;
     for (int i = -10; i <= 10; i++) {
       final x = center + (i / 5 - delta) * (size.width / 4);
       if (x < 14 || x > size.width - 14) continue;
       final major = i % 5 == 0;
-      p.color = major ? palette.muted : palette.muted;
+      p.color = major ? majorColor : minorColor;
+      p.strokeWidth = major ? 2 : 1.5;
       canvas.drawLine(Offset(x, major ? 22 : 39), Offset(x, 55), p);
     }
     p.color = palette.primary;
@@ -1387,7 +1424,9 @@ class _RulerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RulerPainter oldDelegate) =>
-      oldDelegate.value != value;
+      oldDelegate.value != value ||
+      oldDelegate.palette != palette ||
+      oldDelegate.isDark != isDark;
 }
 
 class _DaysPicker extends StatelessWidget {

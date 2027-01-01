@@ -39,7 +39,7 @@ class _VolumeStatsScreenState extends ConsumerState<VolumeStatsScreen> {
     final delta = rangeData.deltaPercent;
     final deltaPositive = delta >= 0;
     final deltaColor = delta == 0
-        ? p.muted
+        ? progressMutedColor(context)
         : (deltaPositive ? p.success : p.secondary);
     final deltaPrefix = delta > 0 ? '+' : '';
 
@@ -265,7 +265,9 @@ class _DetailVolumeBar extends StatelessWidget {
                 fontFamily: 'Space Mono',
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: bar.isHighlighted ? p.primary : p.muted,
+                color: bar.isHighlighted
+                    ? p.primary
+                    : progressMutedColor(context),
               ),
             ),
           ),

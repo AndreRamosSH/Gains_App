@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 
 import '../../../design_system/gains_theme.dart';
 import '../../history/data/history_store.dart';
+import '../../history/presentation/history_detail_modal.dart';
 import '../../profile/data/profile_store.dart';
 import '../../profile/domain/user_profile.dart';
 import '../../workout/domain/workout_session.dart';
@@ -263,7 +264,7 @@ class _AttendanceStatsScreenState extends ConsumerState<AttendanceStatsScreen> {
                                     height: 14 / 12,
                                     letterSpacing: .6,
                                     fontWeight: FontWeight.w600,
-                                    color: p.muted,
+                                    color: progressMutedColor(context),
                                   ),
                                 ),
                               ),
@@ -327,7 +328,7 @@ class _AttendanceStatsScreenState extends ConsumerState<AttendanceStatsScreen> {
                                               fontWeight: FontWeight.bold,
                                               color: trained
                                                   ? Colors.white
-                                                  : p.muted,
+                                                  : progressMutedColor(context),
                                             ),
                                           ),
                                         ),
@@ -342,10 +343,21 @@ class _AttendanceStatsScreenState extends ConsumerState<AttendanceStatsScreen> {
                       ],
                       const SizedBox(height: 14),
                       _SelectedDayPreview(
+                        key: const Key('attendance_selected_day_preview'),
                         month: _visibleMonth,
                         dayNumber: activeSelectedDay,
                         sessions: selectedSessions,
                         unit: unit,
+                        onTap: selectedSessions.isEmpty
+                            ? null
+                            : () => showHistoryDetailModal(
+                                context,
+                                summary: selectedSessions.first,
+                                unit: unit,
+                                onDelete: () => ref
+                                    .read(workoutHistoryProvider.notifier)
+                                    .removeSession(selectedSessions.first),
+                              ),
                       ),
                     ],
                   ),
@@ -388,16 +400,19 @@ class _AttendanceStatsScreenState extends ConsumerState<AttendanceStatsScreen> {
 
 class _SelectedDayPreview extends StatelessWidget {
   const _SelectedDayPreview({
+    super.key,
     required this.month,
     required this.dayNumber,
     required this.sessions,
     required this.unit,
+    this.onTap,
   });
 
   final DateTime month;
   final int? dayNumber;
   final List<WorkoutSummary> sessions;
   final WeightUnit unit;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -407,12 +422,13 @@ class _SelectedDayPreview extends StatelessWidget {
         ? null
         : DateTime(month.year, month.month, dayNumber!);
     final first = hasSession ? sessions.first : null;
+    final navigable = hasSession && onTap != null;
 
-    return Container(
+    final content = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: p.elevated,
+        color: navigable ? null : p.elevated,
         border: Border.all(color: p.border),
         borderRadius: BorderRadius.circular(12),
       ),
@@ -453,7 +469,7 @@ class _SelectedDayPreview extends StatelessWidget {
               ],
             ),
           ),
-          if (hasSession) ...[
+          if (navigable) ...[
             const SizedBox(width: 8),
             HugeIcon(
               icon: HugeIcons.strokeRoundedArrowRight01,
@@ -462,6 +478,19 @@ class _SelectedDayPreview extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+
+    if (!navigable) return content;
+
+    return Material(
+      color: p.elevated,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: content,
       ),
     );
   }
@@ -504,7 +533,7 @@ class _ConsistencyBar extends StatelessWidget {
             height: 14 / 12,
             letterSpacing: .6,
             fontWeight: FontWeight.w600,
-            color: active ? p.text : p.muted,
+            color: active ? p.text : progressMutedColor(context),
           ),
         ),
       ],
