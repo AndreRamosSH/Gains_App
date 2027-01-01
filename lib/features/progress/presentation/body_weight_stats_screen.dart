@@ -299,7 +299,7 @@ class _WeightLogRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       height: 15 / 12,
-                      color: p.muted,
+                      color: progressMutedColor(context),
                     ),
                   ),
               ],
