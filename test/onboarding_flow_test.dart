@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gains/features/onboarding/presentation/onboarding_flow.dart';
+import 'package:gains/design_system/gains_splash_logo.dart';
 import 'package:gains/design_system/gains_theme.dart';
+import 'package:gains/features/onboarding/presentation/onboarding_flow.dart';
 
 void main() {
   testWidgets('recorre el perfil, valida el nombre y devuelve los datos', (
@@ -229,6 +231,140 @@ void main() {
 
       final rulerNeighbor = tester.widget<Text>(find.text('69'));
       expect(rulerNeighbor.style?.color, GainsPalette.dark.secondary);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'GainsSplashLogo.buildSheenGradient recorre en diagonal y calibra claro/oscuro',
+    () {
+      final startLight = GainsSplashLogo.buildSheenGradient(
+        progress: 0,
+        isDark: false,
+        palette: GainsPalette.light,
+      );
+      final midLight = GainsSplashLogo.buildSheenGradient(
+        progress: 0.5,
+        isDark: false,
+        palette: GainsPalette.light,
+      );
+      final endLight = GainsSplashLogo.buildSheenGradient(
+        progress: 1,
+        isDark: false,
+        palette: GainsPalette.light,
+      );
+
+      final startBegin = startLight.begin as Alignment;
+      final midBegin = midLight.begin as Alignment;
+      final endBegin = endLight.begin as Alignment;
+      expect(startBegin.x, lessThan(midBegin.x));
+      expect(midBegin.x, lessThan(endBegin.x));
+      expect(startBegin.y, lessThan(midBegin.y));
+      expect(midBegin.y, lessThan(endBegin.y));
+      expect(startLight.colors.first.a, 0);
+      expect(startLight.colors.last.a, 0);
+      expect(startLight.colors[2].a, closeTo(0.70, 0.05));
+
+      final midDark = GainsSplashLogo.buildSheenGradient(
+        progress: 0.5,
+        isDark: true,
+        palette: GainsPalette.dark,
+      );
+      expect(midDark.colors.first.a, 0);
+      expect(midDark.colors.last.a, 0);
+      expect(
+        midDark.colors[1],
+        GainsPalette.dark.primary.withValues(alpha: .52),
+      );
+      expect(midDark.colors[2].a, greaterThan(0.85));
+    },
+  );
+
+  testWidgets(
+    'GainsSplashLogo aplica ShaderMask srcATop en modo claro y oscuro sin fugas',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GainsTheme.light,
+          home: const Scaffold(body: Center(child: GainsSplashLogo())),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final lightMask = tester.widget<ShaderMask>(
+        find.byKey(const ValueKey('gains-splash-logo-sheen')),
+      );
+      expect(lightMask.blendMode, BlendMode.srcATop);
+      final lightSvg = tester.widget<SvgPicture>(find.byType(SvgPicture));
+      expect(lightSvg.colorFilter, isNull);
+
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GainsTheme.dark,
+          home: const Scaffold(body: Center(child: GainsSplashLogo())),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final darkMask = tester.widget<ShaderMask>(
+        find.byKey(const ValueKey('gains-splash-logo-sheen')),
+      );
+      expect(darkMask.blendMode, BlendMode.srcATop);
+      final darkSvg = tester.widget<SvgPicture>(find.byType(SvgPicture));
+      expect(darkSvg.colorFilter, GainsSplashLogo.darkInvertFilter);
+
+      // Desmontar limpia el AnimationController sin excepciones ni fugas.
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'GainsSplashLogo respeta MediaQuery.disableAnimations sin animación en bucle',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GainsTheme.light,
+          home: const MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: Scaffold(body: Center(child: GainsSplashLogo())),
+          ),
+        ),
+      );
+
+      // pumpAndSettle finaliza de inmediato porque no hay AnimationController activo.
+      await tester.pumpAndSettle();
+      expect(find.byType(SvgPicture), findsOneWidget);
+      expect(find.byType(ShaderMask), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Splash muestra GainsSplashLogo y transiciona limpio a Welcome sin dejarlo montado',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GainsTheme.light,
+          home: OnboardingFlow(showSplash: true, onCompleted: (_) {}),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.byType(GainsSplashLogo), findsOneWidget);
+      expect(find.byType(ShaderMask), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 850));
+      await tester.pumpAndSettle();
+      expect(find.byType(GainsSplashLogo), findsNothing);
+      expect(find.text('Empezar'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
