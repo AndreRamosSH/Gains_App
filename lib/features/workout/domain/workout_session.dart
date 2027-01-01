@@ -75,6 +75,10 @@ class WorkoutSummary {
     required this.exercises,
     this.personalRecord,
     this.personalRecordExerciseName,
+    this.completedAt,
+    this.routineId,
+    this.totalSets,
+    this.notes,
   });
   final String routineName;
   final Duration duration;
@@ -83,6 +87,10 @@ class WorkoutSummary {
   final List<WorkoutSummaryExercise> exercises;
   final double? personalRecord;
   final String? personalRecordExerciseName;
+  final DateTime? completedAt;
+  final String? routineId;
+  final int? totalSets;
+  final String? notes;
 }
 
 /// In-memory state; keep this object alive while the screen is minimized.
@@ -90,6 +98,7 @@ class WorkoutSessionController extends ChangeNotifier {
   WorkoutSessionController({
     required this.routineName,
     required List<WorkoutExercise> exercises,
+    this.routineId,
     DateTime Function()? now,
   }) : assert(exercises.isNotEmpty),
        _now = now ?? DateTime.now,
@@ -105,6 +114,7 @@ class WorkoutSessionController extends ChangeNotifier {
   }
 
   final String routineName;
+  final String? routineId;
   final DateTime Function() _now;
   final List<WorkoutExerciseProgress> progress;
   late final DateTime startedAt;
@@ -269,6 +279,9 @@ class WorkoutSessionController extends ChangeNotifier {
       exercises: items,
       personalRecord: record,
       personalRecordExerciseName: recordExerciseName,
+      completedAt: finishedAt ?? _now(),
+      routineId: routineId,
+      totalSets: progress.fold<int>(0, (sum, entry) => sum + entry.sets.length),
     );
   }
 
