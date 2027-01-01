@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../design_system/gains_theme.dart';
+import '../../routines/domain/routine_models.dart';
+import '../../routines/presentation/routine_widgets.dart';
 
 enum HomePreview { populated, empty, workoutMinimized }
 
@@ -17,6 +19,9 @@ class HomeScreen extends StatelessWidget {
     this.femaleAvatar = false,
     this.onCreateRoutine,
     this.onOpenProfile,
+    this.routines,
+    this.onOpenRoutine,
+    this.onStartRoutine,
   });
   final HomePreview preview;
   final String name;
@@ -24,6 +29,8 @@ class HomeScreen extends StatelessWidget {
   final int trainingDays;
   final bool femaleAvatar;
   final VoidCallback? onCreateRoutine, onOpenProfile;
+  final List<Routine>? routines;
+  final ValueChanged<Routine>? onOpenRoutine, onStartRoutine;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +160,12 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(height: 12),
         if (empty)
           _EmptyRoutine(femaleAvatar: femaleAvatar, onCreate: onCreateRoutine)
+        else if (routines != null) ...[
+          for (final routine in routines!) ...[
+            RoutineCard(routine: routine, onTap: () => onOpenRoutine?.call(routine), onStart: () => onStartRoutine?.call(routine)),
+            const SizedBox(height: 12),
+          ],
+        ]
         else ...[
           const _RoutineCard(
             tag: 'ESPALDA',
