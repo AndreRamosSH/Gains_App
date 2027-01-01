@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../design_system/gains_theme.dart';
+import '../../../design_system/load_graphic.dart';
 import '../domain/workout_session.dart';
 
 /// A session is owned by the caller and remains alive when this screen is
@@ -518,115 +519,10 @@ class _LoadVisualizer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    final color = isPr ? p.gold : p.primary;
-    final count = (weight / 5).floor().clamp(0, 10);
     final equipment = controller.current.exercise.equipment;
     return Column(
       children: [
-        Container(
-          height: 152,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: isPr ? color.withValues(alpha: .11) : p.background,
-            border: Border.all(color: isPr ? color : p.border),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: equipment == 'Polea'
-              ? Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 124,
-                      height: 130,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned(
-                            left: 32,
-                            top: 2,
-                            bottom: 2,
-                            child: Container(width: 2, color: p.border),
-                          ),
-                          Positioned(
-                            right: 40,
-                            top: 2,
-                            bottom: 2,
-                            child: Container(width: 2, color: p.border),
-                          ),
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(
-                              10,
-                              (i) => AnimatedContainer(
-                                duration: Duration(milliseconds: 220 + 25 * i),
-                                width: 92,
-                                height: 8,
-                                margin: const EdgeInsets.only(bottom: 3),
-                                decoration: BoxDecoration(
-                                  color: i < count ? color : p.border,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (isPr)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: color,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Text(
-                                '¡NUEVO PR!',
-                                style: TextStyle(
-                                  fontFamily: 'Space Mono',
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          const SizedBox(height: 6),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${weight.toStringAsFixed(1)} kg',
-                              style: TextStyle(
-                                fontFamily: 'Space Mono',
-                                color: color,
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '${(weight / 5).floor()} placas × 5 kg${weight % 5 == 2.5 ? ' + 2.5 kg' : ''}',
-                            style: TextStyle(color: p.secondary, fontSize: 14),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              : _HorizontalLoadGraphic(
-                  equipment: equipment,
-                  weight: weight,
-                  color: color,
-                  isPr: isPr,
-                ),
-        ),
+        GainsLoadGraphic(equipment: equipment, weight: weight, isPersonalRecord: isPr),
         const SizedBox(height: 8),
         Row(
           children: [-5.0, -2.5, 2.5, 5.0]
@@ -663,164 +559,6 @@ class _LoadVisualizer extends StatelessWidget {
                 ),
               )
               .toList(),
-        ),
-      ],
-    );
-  }
-}
-
-class _HorizontalLoadGraphic extends StatelessWidget {
-  const _HorizontalLoadGraphic({
-    required this.equipment,
-    required this.weight,
-    required this.color,
-    required this.isPr,
-  });
-  final String equipment;
-  final double weight;
-  final Color color;
-  final bool isPr;
-  @override
-  Widget build(BuildContext context) {
-    final p = context.gains;
-    final dumbbell = equipment == 'Mancuernas';
-    final machine = equipment == 'Máquina';
-    final perSide = machine
-        ? weight / 2
-        : dumbbell
-        ? math.max(0.0, (weight - 2) / 2)
-        : math.max(0.0, (weight - 20) / 2);
-    final plates = (perSide / 5).ceil().clamp(0, 4);
-    final title = machine
-        ? 'MÁQUINA · 2 PIVOTES'
-        : dumbbell
-        ? 'Par (×2) · Mango 2 kg'
-        : 'Barra 20 kg';
-    final detail = machine
-        ? 'Total: ${weight.toStringAsFixed(1)} kg'
-        : '${perSide.toStringAsFixed(1)} kg por lado';
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: p.secondary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 10,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                detail,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: isPr ? p.gold : p.text,
-                  fontFamily: 'Space Mono',
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-        Expanded(
-          child: Center(
-            child: SizedBox(
-              height: 74,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    height: 7,
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: p.secondary.withValues(alpha: .28),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                  if (machine)
-                    Container(
-                      width: 60,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: p.elevated,
-                        border: Border.all(
-                          color: p.secondary.withValues(alpha: .35),
-                          width: 2,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Center(
-                        child: Container(
-                          width: 7,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: p.secondary.withValues(alpha: .3),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (dumbbell)
-                    Container(
-                      width: 72,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: p.secondary.withValues(alpha: .5),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ),
-                  for (var i = 0; i < plates; i++) ...[
-                    Positioned(
-                      left: 48.0 + i * 11,
-                      child: AnimatedContainer(
-                        duration: Duration(milliseconds: 200 + i * 25),
-                        width: 9,
-                        height: 35.0 + i * 7,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 48.0 + i * 11,
-                      child: AnimatedContainer(
-                        duration: Duration(milliseconds: 200 + i * 25),
-                        width: 9,
-                        height: 35.0 + i * 7,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-        Text(
-          dumbbell
-              ? '${weight.toStringAsFixed(1)} kg c/u · Total: ${(weight * 2).toStringAsFixed(1)} kg'
-              : 'Total: ${weight.toStringAsFixed(1)} kg',
-          style: TextStyle(
-            fontFamily: 'Space Mono',
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: isPr ? p.gold : p.text,
-          ),
         ),
       ],
     );
@@ -1639,7 +1377,7 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      '${done.length} ejercicios completados',
+                                      '${done.length} ${done.length == 1 ? 'ejercicio completado' : 'ejercicios completados'}',
                                       style: TextStyle(
                                         color: p.text,
                                         fontWeight: FontWeight.w600,
@@ -1671,7 +1409,7 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Text(
-                                      '${entry.name} · ${entry.completedSets} series',
+                                      '${entry.name} · ${entry.completedSets} ${entry.completedSets == 1 ? 'serie' : 'series'}',
                                       style: TextStyle(
                                         color: p.secondary,
                                         fontSize: 13,
@@ -1696,7 +1434,7 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                           await Clipboard.setData(
                             ClipboardData(
                               text:
-                                  'Entrené ${summary.routineName}: $volume kg en ${summary.completedSets} series.',
+                                  'Entrené ${summary.routineName}: $volume kg en ${summary.completedSets} ${summary.completedSets == 1 ? 'serie' : 'series'}.',
                             ),
                           );
                           if (context.mounted) {

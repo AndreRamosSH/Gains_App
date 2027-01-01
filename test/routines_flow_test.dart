@@ -7,6 +7,7 @@ import 'package:gains/design_system/gains_theme.dart';
 import 'package:gains/features/shell/presentation/gains_shell.dart';
 import 'package:gains/features/routines/data/routines_store.dart';
 import 'package:gains/features/routines/domain/routine_models.dart';
+import 'package:gains/features/routines/presentation/configure_exercise.dart';
 
 void main() {
   testWidgets('crea rutina curada, configura carga y retoma sesión minimizada', (tester) async {
@@ -25,6 +26,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Crear rutina'));
     await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Pecho')).dy, tester.getTopLeft(find.text('Brazos')).dy);
+    expect(tester.getTopLeft(find.text('Hombros')).dy, greaterThan(tester.getTopLeft(find.text('Pecho')).dy));
     await tester.enterText(find.byType(TextField).first, 'Rutina de prueba');
     await tester.tap(find.text('Añadir'));
     await tester.pumpAndSettle();
@@ -105,5 +108,50 @@ void main() {
     await tester.tap(find.byTooltip('Filtrar ejercicios'));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byKey(const ValueKey('exercise-filter-content'))).width, lessThanOrEqualTo(353));
+  });
+
+  testWidgets('configuración sincroniza carga por equipo y deshace el último disco', (tester) async {
+    const exercise = Exercise(id: 'test', name: 'Prensa', muscle: 'pectorals', bodyPart: 'chest', equipment: 'barbell');
+    RoutineExercise? result;
+    await tester.pumpWidget(MaterialApp(theme: GainsTheme.light, home: Builder(builder: (context) =>
+      Scaffold(body: Center(child: ElevatedButton(
+        onPressed: () async => result = await showExerciseConfiguration(context, const RoutineExercise(exercise: exercise, weight: 20)),
+        child: const Text('Configurar'),
+      ))),
+    )));
+    await tester.tap(find.text('Configurar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Carga visual'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+20'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total: 60.0 kg'), findsOneWidget);
+    await tester.tap(find.text('+5'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total: 70.0 kg'), findsOneWidget);
+    await tester.tap(find.text('−'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total: 60.0 kg'), findsOneWidget);
+    await tester.tap(find.text('Mancuernas'));
+    await tester.pumpAndSettle();
+    expect(find.text('60.0 kg c/u · Total: 120.0 kg'), findsOneWidget);
+    await tester.tap(find.text('Parámetros'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(2), '12');
+    await tester.tap(find.text('Carga visual'));
+    await tester.pumpAndSettle();
+    expect(find.text('12.0 kg c/u · Total: 24.0 kg'), findsOneWidget);
+    expect(find.text('Añadir discos por lado'), findsOneWidget);
+    await tester.tap(find.text('+5'));
+    await tester.pumpAndSettle();
+    expect(find.text('22.0 kg c/u · Total: 44.0 kg'), findsOneWidget);
+    await tester.tap(find.text('−'));
+    await tester.pumpAndSettle();
+    expect(find.text('12.0 kg c/u · Total: 24.0 kg'), findsOneWidget);
+    await tester.ensureVisible(find.text('Aplicar cambios'));
+    await tester.tap(find.text('Aplicar cambios'));
+    await tester.pumpAndSettle();
+    expect(result?.weight, 12);
+    expect(result?.loadType, 'Mancuernas');
   });
 }
