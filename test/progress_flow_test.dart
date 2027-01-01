@@ -10,9 +10,12 @@ import 'package:gains/features/profile/domain/user_profile.dart';
 import 'package:gains/features/progress/presentation/attendance_stats_screen.dart';
 import 'package:gains/features/progress/presentation/body_weight_stats_screen.dart';
 import 'package:gains/features/progress/presentation/progress_charts.dart';
+import 'package:gains/features/progress/presentation/progress_helpers.dart';
 import 'package:gains/features/progress/presentation/progress_screen.dart';
 import 'package:gains/features/progress/presentation/records_stats_screen.dart';
 import 'package:gains/features/progress/presentation/volume_stats_screen.dart';
+import 'package:gains/features/workout/domain/workout_session.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 bool _progressFontsLoaded = false;
 
@@ -294,6 +297,158 @@ void main() {
       expect(titleRect.height, inInclusiveRange(19.0, 24.0));
       expect(titleRect.right, lessThanOrEqualTo(toggleRect.left));
       expect(toggleRect.right, closeTo(volumeCardRect.right - 17.0, 1.0));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'coloca el día 1 del heatmap mensual en su columna real de la semana',
+    (tester) async {
+      await tester.pumpWidget(_wrapProgress());
+      await tester.pumpAndSettle();
+
+      final now = DateTime.now();
+      var targetMonth = DateTime(now.year, now.month);
+      var expectedOffset =
+          DateTime(targetMonth.year, targetMonth.month, 1).weekday - 1;
+
+      // Garantiza validar un mes cuyo día 1 no caiga en lunes (offset > 0).
+      if (expectedOffset == 0) {
+        for (var i = 1; i < 6; i++) {
+          final candidate = DateTime(now.year, now.month - i);
+          final candidateOffset =
+              DateTime(candidate.year, candidate.month, 1).weekday - 1;
+          if (candidateOffset > 0) {
+            await tester.tap(find.text(formatMonthYear(targetMonth)));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(formatMonthYear(candidate)));
+            await tester.pumpAndSettle();
+            targetMonth = candidate;
+            expectedOffset = candidateOffset;
+            break;
+          }
+        }
+      }
+
+      expect(expectedOffset, greaterThan(0));
+      final day1Center = tester.getCenter(find.byKey(const Key('heatmap_day_1')));
+      final expectedWeekdayCenter = tester.getCenter(
+        find.byKey(Key('heatmap_weekday_$expectedOffset')),
+      );
+      final mondayCenter = tester.getCenter(
+        find.byKey(const Key('heatmap_weekday_0')),
+      );
+
+      expect(day1Center.dx, closeTo(expectedWeekdayCenter.dx, 0.5));
+      expect(day1Center.dx, greaterThan(mondayCenter.dx));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'usa icono de trofeo con alto contraste en modo oscuro y eleva textos atenuados',
+    (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(_wrapProgress(themeMode: ThemeMode.dark));
+        await tester.pumpAndSettle();
+
+        // Opción inactiva 'Mes' en SegmentedPeriodToggle usa p.secondary en oscuro.
+        final mesText = tester.widget<Text>(find.text('Mes'));
+        expect(mesText.style?.color, GainsPalette.dark.secondary);
+
+        // Trofeo en _RecordsEntryCard usa color oscuro sobre fondo p.gold (#ffd700).
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('progress_records_card')),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+
+        final progressTrophyIcon = tester.widget<HugeIcon>(
+          find.descendant(
+            of: find.byKey(const Key('progress_records_trophy_badge')),
+            matching: find.byType(HugeIcon),
+          ),
+        );
+        expect(progressTrophyIcon.color, const Color(0xff0f172a));
+
+        // Navega a RecordsStatsScreen y verifica trofeo, '1RM est.' y Semantics de Volver.
+        await tester.tap(find.byKey(const Key('progress_records_card')));
+        await tester.pumpAndSettle();
+        expect(find.byType(RecordsStatsScreen), findsOneWidget);
+
+        final recordsTrophyIcon = tester.widget<HugeIcon>(
+          find.descendant(
+            of: find.byKey(const Key('records_trophy_badge')),
+            matching: find.byType(HugeIcon),
+          ),
+        );
+        expect(recordsTrophyIcon.color, const Color(0xff0f172a));
+
+        final oneRmText = tester.widget<Text>(
+          find.textContaining('1RM est.').first,
+        );
+        expect(oneRmText.style?.color, GainsPalette.dark.secondary);
+
+        final backSemantics = tester.getSemantics(find.byTooltip('Volver'));
+        expect(backSemantics.label, 'Volver');
+        expect(find.bySemanticsLabel('Volver'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        semanticsHandle.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'abre el modal HistoryDetail al tocar _SelectedDayPreview cuando hay sesión',
+    (tester) async {
+      final now = DateTime.now();
+      final sessionDate = DateTime(now.year, now.month, now.day, 10, 30);
+      final summary = WorkoutSummary(
+        routineName: 'Empuje Hipertrofia',
+        duration: const Duration(minutes: 45),
+        completedSets: 9,
+        volume: 3200,
+        completedAt: sessionDate,
+        exercises: const [
+          WorkoutSummaryExercise(
+            id: 'pectorals/press-banca',
+            name: 'Press de Banca',
+            completedSets: 3,
+            volume: 1800,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        _wrapProgress(
+          overrides: [
+            workoutHistoryProvider.overrideWith(
+              (_) => WorkoutHistoryStore(initial: [summary]),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _scrollAndTap(
+        tester,
+        find.byKey(const Key('progress_attendance_card')),
+      );
+      expect(find.byType(AttendanceStatsScreen), findsOneWidget);
+
+      final previewFinder = find.byKey(
+        const Key('attendance_selected_day_preview'),
+      );
+      await _scrollAndTap(tester, previewFinder);
+
+      // El modal de detalle de historial se muestra con los datos de la sesión.
+      expect(find.text('Empuje Hipertrofia'), findsOneWidget);
+      expect(find.text('TIEMPO'), findsOneWidget);
+      expect(find.text('Press de Banca'), findsOneWidget);
+      expect(find.byTooltip('Cerrar'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
