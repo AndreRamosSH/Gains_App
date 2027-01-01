@@ -10,6 +10,7 @@ String _fold(String value) => value.toLowerCase().replaceAll(RegExp('[áàä]'),
 
 Future<List<Exercise>?> showExercisePicker(BuildContext context, {Set<String> alreadyAdded = const {}}) => showModalBottomSheet<List<Exercise>>(
   context: context, isScrollControlled: true, useSafeArea: true,
+  constraints: const BoxConstraints(maxWidth: 393),
   backgroundColor: Colors.transparent,
   builder: (_) => _ExercisePicker(alreadyAdded: alreadyAdded),
 );
@@ -37,6 +38,7 @@ class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
     }).toList();
     final count = (muscle == null ? 0 : 1) + (equipment == null ? 0 : 1);
     return FractionallySizedBox(heightFactor: .92, child: Container(
+      key: const ValueKey('exercise-picker-content'),
       decoration: BoxDecoration(color: p.card, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
       padding: EdgeInsets.fromLTRB(20, 10, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(children: [
@@ -133,9 +135,9 @@ class _FilterDialogState extends State<_FilterDialog> {
     Widget choices(List<String> values, String? selected, ValueChanged<String?> onChanged) => Wrap(spacing: 8, runSpacing: 8, children: [
       for (final value in values) SizedBox(width: 140, child: ChoiceChip(label: SizedBox(width: double.infinity, child: Text(value, textAlign: TextAlign.center)), selected: selected == value, onSelected: (_) => onChanged(selected == value ? null : value))),
     ]);
-    return Dialog(backgroundColor: p.card, insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    return Dialog(backgroundColor: p.card, constraints: const BoxConstraints(maxWidth: 353), insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: SingleChildScrollView(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: SingleChildScrollView(child: Padding(key: const ValueKey('exercise-filter-content'), padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Expanded(child: Text('Filtrar ejercicios', style: Theme.of(context).textTheme.titleLarge)), GainsIconButton(icon: HugeIcons.strokeRoundedCancel01, label: 'Cerrar', size: 34, onTap: () => Navigator.pop(context))]),
         const SizedBox(height: 20),
         Text('GRUPO MUSCULAR', style: Theme.of(context).textTheme.labelSmall),

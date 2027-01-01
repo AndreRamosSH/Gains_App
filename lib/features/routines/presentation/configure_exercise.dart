@@ -7,6 +7,7 @@ import 'routine_widgets.dart';
 
 Future<RoutineExercise?> showExerciseConfiguration(BuildContext context, RoutineExercise item) => showModalBottomSheet<RoutineExercise>(
   context: context, isScrollControlled: true, useSafeArea: true, backgroundColor: Colors.transparent,
+  constraints: const BoxConstraints(maxWidth: 393),
   builder: (_) => _ConfigureExercise(item: item),
 );
 
@@ -72,7 +73,11 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
           const SizedBox(height: 8),
           Row(children: [for (final seconds in [60, 90, 120, 180]) Expanded(child: Padding(padding: const EdgeInsets.only(right: 6), child: _Option(label: '${seconds}s', active: rest.text == '$seconds', onTap: () => setState(() => rest.text = '$seconds'))))]),
         ] else ...[
-          Wrap(spacing: 6, runSpacing: 6, children: [for (final type in ['Barra','Polea','Máquina','Mancuernas']) _Option(label: type, active: type == loadType, onTap: () => setState(() => loadType = type))]),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final type in ['Barra','Polea','Máquina','Mancuernas'])
+              SizedBox(width: switch (type) { 'Barra' => 60, 'Polea' => 64, 'Máquina' => 80, _ => 100 },
+                child: _Option(label: type, active: type == loadType, onTap: () => setState(() => loadType = type))),
+          ]),
           const SizedBox(height: 16),
           Container(height: 150, width: double.infinity, padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: p.input, border: Border.all(color: p.border), borderRadius: BorderRadius.circular(10)),

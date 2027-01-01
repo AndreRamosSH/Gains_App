@@ -71,4 +71,26 @@ void main() {
     expect(find.text('Historial'), findsWidgets);
     expect(find.text('Rutina de prueba'), findsOneWidget);
   });
+
+  testWidgets('selector y filtros conservan ancho móvil en escritorio', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [exerciseCatalogProvider.overrideWith((ref) async => <Exercise>[])],
+      child: MaterialApp(theme: GainsTheme.light, home: const GainsShell()),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Entrenar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Crear rutina'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Añadir'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('exercise-picker-content'))).width, lessThanOrEqualTo(393));
+    await tester.tap(find.byTooltip('Filtrar ejercicios'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('exercise-filter-content'))).width, lessThanOrEqualTo(353));
+  });
 }
