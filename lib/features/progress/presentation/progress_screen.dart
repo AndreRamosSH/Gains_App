@@ -148,6 +148,8 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     }
 
     final trainedDays = trainedDayNumbersInMonth(history, _visibleMonth);
+    final firstWeekdayOffset =
+        DateTime(_visibleMonth.year, _visibleMonth.month, 1).weekday - 1;
     final daysInMonth = DateTime(
       _visibleMonth.year,
       _visibleMonth.month + 1,
@@ -258,6 +260,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
               const SizedBox(height: 16),
               _MonthlyHeatmapGrid(
                 daysInMonth: daysInMonth,
+                firstWeekdayOffset: firstWeekdayOffset,
                 trainedDays: trainedDays,
               ),
             ],
@@ -481,16 +484,19 @@ class _ProgressHeader extends StatelessWidget {
 class _MonthlyHeatmapGrid extends StatelessWidget {
   const _MonthlyHeatmapGrid({
     required this.daysInMonth,
+    required this.firstWeekdayOffset,
     required this.trainedDays,
   });
 
   final int daysInMonth;
+  final int firstWeekdayOffset;
   final Set<int> trainedDays;
 
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    final rowCount = (daysInMonth / 7).ceil();
+    final totalCells = firstWeekdayOffset + daysInMonth;
+    final rowCount = (totalCells / 7).ceil();
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 8.0;
@@ -507,12 +513,13 @@ class _MonthlyHeatmapGrid extends StatelessWidget {
                   for (var c = 0; c < 7; c++)
                     Builder(
                       builder: (context) {
-                        final day = r * 7 + c + 1;
-                        if (day > daysInMonth) {
+                        final day = r * 7 + c - firstWeekdayOffset + 1;
+                        if (day < 1 || day > daysInMonth) {
                           return SizedBox(width: cellSize, height: cellSize);
                         }
                         final active = trainedDays.contains(day);
                         return Container(
+                          key: Key('heatmap_day_$day'),
                           width: cellSize,
                           height: cellSize,
                           decoration: BoxDecoration(
@@ -533,11 +540,12 @@ class _MonthlyHeatmapGrid extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                for (final initial in kWeekdayInitials)
+                for (var i = 0; i < kWeekdayInitials.length; i++)
                   SizedBox(
+                    key: Key('heatmap_weekday_$i'),
                     width: cellSize,
                     child: Text(
-                      initial,
+                      kWeekdayInitials[i],
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
@@ -623,6 +631,7 @@ class _RecordsEntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasRecords = latestRecord != null;
     return ProgressCard(
       key: const Key('progress_records_card'),
@@ -638,6 +647,7 @@ class _RecordsEntryCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
+            key: const Key('progress_records_trophy_badge'),
             width: 44,
             height: 44,
             alignment: Alignment.center,
@@ -648,7 +658,9 @@ class _RecordsEntryCard extends StatelessWidget {
             child: HugeIcon(
               icon: HugeIcons.strokeRoundedChampion,
               size: 22,
-              color: hasRecords ? Colors.white : p.muted,
+              color: hasRecords
+                  ? (isDark ? const Color(0xff0f172a) : Colors.white)
+                  : progressMutedColor(context),
             ),
           ),
           const SizedBox(width: 12),
@@ -669,7 +681,7 @@ class _RecordsEntryCard extends StatelessWidget {
                   hasRecords
                       ? '${latestRecord!.exerciseName} · ${formatWeight(latestRecord!.weightKg, unit, decimals: 1, trimTrailingZero: false)}'
                       : 'Sin récords aún · Ver marcas personales',
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
@@ -760,7 +772,7 @@ class _ProgressEmptyView extends StatelessWidget {
                       fontSize: 12,
                       height: 14 / 12,
                       fontWeight: FontWeight.bold,
-                      color: p.muted,
+                      color: progressMutedColor(context),
                     ),
                   ),
                 ],
@@ -821,7 +833,7 @@ class _ProgressEmptyView extends StatelessWidget {
                   fontSize: 22,
                   height: 28 / 22,
                   fontWeight: FontWeight.bold,
-                  color: p.muted,
+                  color: progressMutedColor(context),
                 ),
               ),
               const SizedBox(height: 10),
@@ -847,7 +859,7 @@ class _ProgressEmptyView extends StatelessWidget {
                             height: 14 / 12,
                             letterSpacing: .6,
                             fontWeight: FontWeight.w600,
-                            color: p.muted,
+                            color: progressMutedColor(context),
                           ),
                         ),
                       ],
