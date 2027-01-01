@@ -7,8 +7,7 @@ import 'package:gains/features/home/presentation/home_screen.dart';
 import 'package:gains/features/profile/data/profile_store.dart';
 import 'package:gains/features/profile/domain/user_profile.dart';
 import 'package:gains/features/settings/presentation/settings_screen.dart';
-import 'package:gains/features/shell/presentation/gains_shell.dart'
-    hide workoutHistoryProvider;
+import 'package:gains/features/shell/presentation/gains_shell.dart';
 
 Widget _buildTestApp({
   required ProviderContainer container,

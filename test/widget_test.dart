@@ -15,7 +15,20 @@ void main() {
     expect(find.text('65.0 kg'), findsOneWidget);
     await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sin rutinas'));
+    final emptyChip = find.text('Sin rutinas');
+    await tester.scrollUntilVisible(
+      emptyChip,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(emptyChip);
+    await tester.pumpAndSettle();
+    await tester.tap(emptyChip);
+    await tester.pumpAndSettle();
+    final viewHome1 = find.text('Ver Inicio');
+    await tester.ensureVisible(viewHome1);
+    await tester.pumpAndSettle();
+    await tester.tap(viewHome1);
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView), const Offset(0, -250));
     await tester.pumpAndSettle();
@@ -23,7 +36,20 @@ void main() {
     expect(find.text('0/3'), findsOneWidget);
     await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Entreno minimizado'));
+    final minimizedChip = find.text('Entreno minimizado');
+    await tester.scrollUntilVisible(
+      minimizedChip,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(minimizedChip);
+    await tester.pumpAndSettle();
+    await tester.tap(minimizedChip);
+    await tester.pumpAndSettle();
+    final viewHome2 = find.text('Ver Inicio');
+    await tester.ensureVisible(viewHome2);
+    await tester.pumpAndSettle();
+    await tester.tap(viewHome2);
     await tester.pumpAndSettle();
     expect(find.text('Jalón al pecho en polea'), findsOneWidget);
   });
