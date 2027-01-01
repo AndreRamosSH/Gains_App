@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../design_system/gains_theme.dart';
@@ -243,6 +244,17 @@ class WorkoutCoachmarkOverlay extends StatelessWidget {
                 viewportHeight - 16.0 &&
             spotlightRect.top > estimatedTooltipHeight + 24.0;
 
+        final holeLeft = spotlightRect.left
+            .clamp(0.0, viewportWidth)
+            .toDouble();
+        final holeTop = spotlightRect.top.clamp(0.0, viewportHeight).toDouble();
+        final holeRight = spotlightRect.right
+            .clamp(0.0, viewportWidth)
+            .toDouble();
+        final holeBottom = spotlightRect.bottom
+            .clamp(0.0, viewportHeight)
+            .toDouble();
+
         return Stack(
           key: const ValueKey('workout-coachmark-overlay'),
           children: [
@@ -262,6 +274,23 @@ class WorkoutCoachmarkOverlay extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+            ),
+            _CoachmarkBlockingBand(
+              rect: Rect.fromLTRB(0, 0, viewportWidth, holeTop),
+            ),
+            _CoachmarkBlockingBand(
+              rect: Rect.fromLTRB(0, holeBottom, viewportWidth, viewportHeight),
+            ),
+            _CoachmarkBlockingBand(
+              rect: Rect.fromLTRB(0, holeTop, holeLeft, holeBottom),
+            ),
+            _CoachmarkBlockingBand(
+              rect: Rect.fromLTRB(
+                holeRight,
+                holeTop,
+                viewportWidth,
+                holeBottom,
               ),
             ),
             Positioned.fromRect(
@@ -304,6 +333,45 @@ class WorkoutCoachmarkOverlay extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _CoachmarkBlockingBand extends StatelessWidget {
+  const _CoachmarkBlockingBand({required this.rect});
+
+  final Rect rect;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rect.width <= 0 || rect.height <= 0) {
+      return const SizedBox.shrink();
+    }
+    return Positioned.fromRect(
+      rect: rect,
+      child: MouseRegion(
+        opaque: true,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerSignal: (event) {
+            if (event is PointerScrollEvent) {
+              GestureBinding.instance.pointerSignalResolver.register(
+                event,
+                (_) {},
+              );
+            }
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            onVerticalDragStart: (_) {},
+            onVerticalDragUpdate: (_) {},
+            onHorizontalDragStart: (_) {},
+            onHorizontalDragUpdate: (_) {},
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
     );
   }
 }
