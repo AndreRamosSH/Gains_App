@@ -389,7 +389,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ])
                   : null,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 4),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,9 +420,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           unit: settings.weightUnit,
           onTap: _editName,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         const SettingsSectionLabel('MI PERFIL'),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         SettingsCard(
           children: [
             SettingsRow(
@@ -489,9 +489,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         const SettingsSectionLabel('ENTRENAMIENTO'),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         SettingsCard(
           children: [
             SettingsRow(
@@ -538,9 +538,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         const SettingsSectionLabel('GENERAL'),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         SettingsCard(
           children: [
             SettingsRow(
@@ -572,9 +572,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         const SettingsSectionLabel('VISTA PREVIA'),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         SettingsCard(
           children: [
             Padding(
@@ -588,7 +588,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         child: Text(
                           'Estado de Inicio',
                           style: TextStyle(
-                            fontSize: 15,
+                            fontSize: 16,
+                            height: 22 / 16,
                             fontWeight: FontWeight.w500,
                             color: p.text,
                           ),
@@ -655,9 +656,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         const SettingsSectionLabel('PROYECTO'),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         SettingsCard(
           children: [
             SettingsRow(

@@ -113,7 +113,7 @@ class SettingsRow extends StatelessWidget {
               child: HugeIcon(icon: icon, size: 18, color: iconColor),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               label,
@@ -128,12 +128,13 @@ class SettingsRow extends StatelessWidget {
             ),
           ),
           if (trailing != null) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 12),
             trailing!,
           ] else ...[
             if (value != null) ...[
-              const SizedBox(width: 8),
-              Flexible(
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 132),
                 child: Text(
                   value!,
                   maxLines: 1,
@@ -142,8 +143,8 @@ class SettingsRow extends StatelessWidget {
                   style: monoValue
                       ? TextStyle(
                           fontFamily: 'Space Mono',
-                          fontSize: 15,
-                          height: 20 / 15,
+                          fontSize: 16,
+                          height: 22 / 16,
                           fontWeight: FontWeight.w700,
                           color: p.secondary,
                         )
@@ -156,7 +157,7 @@ class SettingsRow extends StatelessWidget {
               ),
             ],
             if (showChevron) ...[
-              const SizedBox(width: 6),
+              SizedBox(width: value != null ? 8 : 12),
               HugeIcon(
                 icon: HugeIcons.strokeRoundedArrowRight01,
                 size: 16,
@@ -247,7 +248,7 @@ class SettingsProfileHeaderCard extends StatelessWidget {
                         color: p.text,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       '${profile.avatar} · ${profile.age} años · ${profile.heightCm} cm',
                       maxLines: 1,
@@ -258,7 +259,7 @@ class SettingsProfileHeaderCard extends StatelessWidget {
                         color: p.secondary,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -284,7 +285,7 @@ class SettingsProfileHeaderCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 14),
               HugeIcon(
                 icon: HugeIcons.strokeRoundedArrowRight01,
                 size: 18,
