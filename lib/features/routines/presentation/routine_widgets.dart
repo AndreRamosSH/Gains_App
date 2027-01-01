@@ -35,14 +35,14 @@ class RoutineCard extends StatelessWidget {
         onTap: onTap, borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(border: Border.all(color: p.border), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .08), blurRadius: 18, offset: const Offset(0, 8))]),
+          decoration: BoxDecoration(color: p.card, border: Border.all(color: p.border), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .08), blurRadius: 18, offset: const Offset(0, 8))]),
           child: Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               FocusBadge(routine.focus.isEmpty ? 'GENERAL' : routine.focus.first.toUpperCase()),
               const SizedBox(height: 8),
               Text(routine.name, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
-              Text('${routine.totalSets} series · ${routine.exercises.length} ejercicios', style: TextStyle(fontSize: 14, color: p.muted)),
+              Text('${routine.totalSets} ${routine.totalSets == 1 ? 'serie' : 'series'} · ${routine.exercises.length} ${routine.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}', style: TextStyle(fontSize: 14, color: p.muted)),
             ])),
             const SizedBox(width: 12),
             Tooltip(message: 'Iniciar entrenamiento', child: Material(
@@ -81,14 +81,14 @@ class RoutineExerciseTile extends StatelessWidget {
       child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(border: Border.all(color: p.border), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .08), blurRadius: 14, offset: const Offset(0, 5))]),
+          decoration: BoxDecoration(color: p.card, border: Border.all(color: p.border), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .08), blurRadius: 14, offset: const Offset(0, 5))]),
           child: Row(children: [
             Container(width: 54, height: 54, decoration: BoxDecoration(color: p.elevated, border: Border.all(color: p.border), borderRadius: BorderRadius.circular(10)), child: Center(child: HugeIcon(icon: HugeIcons.strokeRoundedBodyPartMuscle, color: p.muted, size: 24))),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(item.exercise.name, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
-              Text('${item.sets} series × ${item.reps} reps · ${item.weight.toStringAsFixed(1)} kg', style: TextStyle(fontSize: 14, color: p.secondary)),
+              Text('${item.sets} ${item.sets == 1 ? 'serie' : 'series'} × ${item.reps} reps · ${item.weight.toStringAsFixed(1)} kg', style: TextStyle(fontSize: 14, color: p.secondary)),
             ])),
             if (onDelete != null)
               IconButton(tooltip: 'Quitar ejercicio', onPressed: onDelete, icon: HugeIcon(icon: HugeIcons.strokeRoundedDelete02, size: 20, color: p.secondary))

@@ -285,7 +285,7 @@ class _HistoryPreview extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(summary.routineName, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 6),
-          Text('${summary.completedSets} series · ${summary.volume.toStringAsFixed(1)} kg de volumen', style: TextStyle(color: p.secondary)),
+          Text('${summary.completedSets} ${summary.completedSets == 1 ? 'serie' : 'series'} · ${summary.volume.toStringAsFixed(1)} kg de volumen', style: TextStyle(color: p.secondary)),
           const SizedBox(height: 8),
           Text('Guardado durante esta vista previa', style: TextStyle(fontSize: 12, color: p.muted)),
         ])),

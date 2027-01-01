@@ -93,8 +93,8 @@ class RoutineDetailScreen extends ConsumerWidget {
               Wrap(spacing: 6, runSpacing: 6, children: [for (final focus in routine.focus) FocusBadge(focus.toUpperCase())]),
               const SizedBox(height: 12),
               Wrap(spacing: 16, runSpacing: 8, children: [
-                _SummaryLabel(icon: HugeIcons.strokeRoundedWeight, text: '${routine.exercises.length} ejercicios'),
-                _SummaryLabel(icon: HugeIcons.strokeRoundedTick01, text: '${routine.totalSets} series'),
+                _SummaryLabel(icon: HugeIcons.strokeRoundedWeight, text: '${routine.exercises.length} ${routine.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}'),
+                _SummaryLabel(icon: HugeIcons.strokeRoundedTick01, text: '${routine.totalSets} ${routine.totalSets == 1 ? 'serie' : 'series'}'),
                 _SummaryLabel(icon: HugeIcons.strokeRoundedTimer02, text: '${(routine.totalSets * 5).clamp(5, 999)} min'),
               ]),
             ])),
@@ -156,13 +156,40 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
           const SizedBox(height: 14),
           Text('ENFOQUE MUSCULAR', style: TextStyle(fontSize: 12, color: p.secondary, fontWeight: FontWeight.w600, letterSpacing: .5)),
           const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 6, children: [for (final value in ['Pecho','Espalda','Piernas','Brazos','Hombros','Core','Full Body'])
-            ChoiceChip(label: Text(value), selected: focus.contains(value), onSelected: (selected) => setState(() { if (selected) {focus.add(value);} else {focus.remove(value);} }))]),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final value in ['Pecho','Espalda','Piernas','Brazos','Hombros','Core','Full Body'])
+            SizedBox(width: switch (value) { 'Pecho' => 64, 'Espalda' => 76, 'Piernas' => 75, 'Brazos' => 70, 'Hombros' => 80, 'Core' => 60, _ => 90 }, child: Semantics(
+              button: true,
+              selected: focus.contains(value),
+              child: Material(
+                color: focus.contains(value) ? p.primary : p.elevated,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  onTap: () => setState(() { if (focus.contains(value)) { focus.remove(value); } else { focus.add(value); } }),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    decoration: BoxDecoration(border: Border.all(color: focus.contains(value) ? p.primary : p.border), borderRadius: BorderRadius.circular(10)),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: TextStyle(fontSize: 12, height: 14 / 12, letterSpacing: .3, fontWeight: FontWeight.w600, color: focus.contains(value) ? Colors.white : p.secondary))),
+                  ),
+                ),
+              ),
+            ))]),
         ])),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(child: Text('EJERCICIOS (${exercises.length})', style: TextStyle(fontSize: 12, color: p.secondary, fontWeight: FontWeight.w600, letterSpacing: .5))),
-          TextButton.icon(onPressed: addExercises, icon: HugeIcon(icon: HugeIcons.strokeRoundedAdd01, size: 16, color: p.primary), label: const Text('Añadir')),
+          Material(
+            color: p.primary, borderRadius: BorderRadius.circular(999),
+            child: InkWell(onTap: addExercises, borderRadius: BorderRadius.circular(999),
+              child: const Padding(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  HugeIcon(icon: HugeIcons.strokeRoundedAdd01, size: 16, color: Colors.white),
+                  SizedBox(width: 6),
+                  Text('Añadir', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+            ),
+          ),
         ]),
         if (exercises.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('Añade ejercicios a tu rutina', style: TextStyle(color: p.muted)))),
         ReorderableListView.builder(
