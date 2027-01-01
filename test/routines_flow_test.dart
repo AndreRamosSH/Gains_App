@@ -80,6 +80,10 @@ void main() {
       await tester.tap(find.byType(FilledButton).last);
       await tester.pumpAndSettle();
       expect(find.text('Técnica'), findsOneWidget);
+      expect(find.text('Visualiza tu carga en vivo'), findsOneWidget);
+      await tester.tap(find.text('Omitir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Visualiza tu carga en vivo'), findsNothing);
       await tester.tap(find.byTooltip('Minimizar entrenamiento'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Entreno activo'), findsOneWidget);

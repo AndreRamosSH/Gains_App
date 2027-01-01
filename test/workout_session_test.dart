@@ -443,6 +443,76 @@ void main() {
   );
 
   testWidgets(
+    'coachmark bloquea controles de fondo fuera del spotlight mientras está visible',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final c = WorkoutSessionController(
+        routineName: 'Espalda',
+        exercises: [exercise],
+      );
+      var minimized = false;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: GainsTheme.light,
+            home: WorkoutScreen(
+              controller: c,
+              onMinimize: () => minimized = true,
+              onSave: (_) {},
+              onDiscard: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('workout-coachmark-overlay')),
+        findsOneWidget,
+      );
+
+      // Tocar controles detrás del backdrop desenfocado no debe dispararlos.
+      await tester.tap(
+        find.byTooltip('Minimizar entrenamiento'),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(minimized, isFalse);
+
+      await tester.tap(
+        find.byTooltip('Terminar entrenamiento'),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('workout-finish-dialog')), findsNothing);
+
+      await tester.tap(
+        find.byTooltip('Completar serie 1'),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(c.completedSets, 0);
+
+      // Al descartar con Omitir, los controles de fondo vuelven a responder.
+      await tester.tap(find.byKey(const ValueKey('workout-coachmark-skip')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Minimizar entrenamiento'));
+      expect(minimized, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      c.dispose();
+    },
+  );
+
+  testWidgets(
     'coachmark y entrenamiento activo soportan modo oscuro, textos largos y escritorio',
     (tester) async {
       final longExercises = [
