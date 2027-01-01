@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../data/routines_store.dart';
 import '../domain/routine_models.dart';
@@ -42,6 +43,8 @@ class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final searchHintColor = isDark ? p.secondary : p.muted;
     final catalog = ref.watch(exerciseCatalogProvider);
     final all = catalog.valueOrNull ?? [];
     final visible = all.where((e) {
@@ -100,13 +103,16 @@ class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
                     onChanged: (value) => setState(() => query = value),
                     decoration: InputDecoration(
                       hintText: 'Buscar ejercicio o músculo...',
-                      hintStyle: TextStyle(color: p.muted, fontSize: 14),
+                      hintStyle: TextStyle(
+                        color: searchHintColor,
+                        fontSize: 14,
+                      ),
                       prefixIcon: Center(
                         widthFactor: 1,
                         child: HugeIcon(
                           icon: HugeIcons.strokeRoundedSearch01,
                           size: 18,
-                          color: p.muted,
+                          color: searchHintColor,
                         ),
                       ),
                       filled: true,
@@ -188,6 +194,7 @@ class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
                       ),
                     const Spacer(),
                     TextButton(
+                      style: TextButton.styleFrom(foregroundColor: p.secondary),
                       onPressed: () => setState(() {
                         muscle = null;
                         equipment = null;
@@ -205,8 +212,20 @@ class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
                   child: Text('No se pudo cargar el catálogo local.'),
                 ),
                 data: (_) => visible.isEmpty
-                    ? const Center(
-                        child: Text('No hay ejercicios con esos filtros.'),
+                    ? LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight,
+                            ),
+                            child: const GainsEmptyState(
+                              icon: HugeIcons.strokeRoundedInbox,
+                              title: 'Sin resultados',
+                              subtitle:
+                                  'Prueba con otro nombre o ajusta los filtros de músculo y equipo.',
+                            ),
+                          ),
+                        ),
                       )
                     : ListView.separated(
                         itemCount: visible.length,
@@ -249,7 +268,7 @@ class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
                                           icon: HugeIcons
                                               .strokeRoundedBodyPartMuscle,
                                           size: 24,
-                                          color: p.muted,
+                                          color: searchHintColor,
                                         ),
                                       ),
                                     ),
@@ -345,15 +364,50 @@ class _ActiveFilter extends StatelessWidget {
   final String label;
   final VoidCallback onDelete;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: ActionChip(
-      label: Text(label),
-      onPressed: onDelete,
-      avatar: const Icon(Icons.close, size: 14),
-      visualDensity: VisualDensity.compact,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final p = context.gains;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Semantics(
+        button: true,
+        label: 'Quitar filtro $label',
+        child: Material(
+          color: p.primary.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            onTap: onDelete,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                border: Border.all(color: p.primary.withValues(alpha: .35)),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: p.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedCancel01,
+                    size: 14,
+                    color: p.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _FilterDialog extends StatefulWidget {
@@ -369,33 +423,47 @@ class _FilterDialogState extends State<_FilterDialog> {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final sectionStyle = TextStyle(
+      fontSize: 12,
+      height: 14 / 12,
+      letterSpacing: .6,
+      fontWeight: FontWeight.w600,
+      color: p.secondary,
+    );
     Widget choices(
       List<String> values,
       String? selected,
       ValueChanged<String?> onChanged,
-    ) => Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final value in values)
-          SizedBox(
-            width: 140,
-            child: ChoiceChip(
-              label: SizedBox(
-                width: double.infinity,
-                child: Text(value, textAlign: TextAlign.center),
+    ) => LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 8.0;
+        final itemWidth = (constraints.maxWidth - spacing) / 2;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final value in values)
+              SizedBox(
+                width: itemWidth,
+                child: _FilterOptionChip(
+                  label: value,
+                  selected: selected == value,
+                  onTap: () => onChanged(selected == value ? null : value),
+                ),
               ),
-              selected: selected == value,
-              onSelected: (_) => onChanged(selected == value ? null : value),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
     return Dialog(
       backgroundColor: p.card,
+      surfaceTintColor: Colors.transparent,
       constraints: const BoxConstraints(maxWidth: 353),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: p.border),
+      ),
       child: SingleChildScrollView(
         child: Padding(
           key: const ValueKey('exercise-filter-content'),
@@ -421,10 +489,7 @@ class _FilterDialogState extends State<_FilterDialog> {
                 ],
               ),
               const SizedBox(height: 20),
-              Text(
-                'GRUPO MUSCULAR',
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
+              Text('GRUPO MUSCULAR', style: sectionStyle),
               const SizedBox(height: 10),
               choices(
                 [
@@ -442,7 +507,7 @@ class _FilterDialogState extends State<_FilterDialog> {
               const SizedBox(height: 16),
               Divider(color: p.border),
               const SizedBox(height: 12),
-              Text('EQUIPO', style: Theme.of(context).textTheme.labelSmall),
+              Text('EQUIPO', style: sectionStyle),
               const SizedBox(height: 10),
               choices(
                 ['Máquina', 'Polea', 'Pesas', 'Peso libre', 'Banda', 'Otro'],
@@ -452,12 +517,34 @@ class _FilterDialogState extends State<_FilterDialog> {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  OutlinedButton(
-                    onPressed: () => setState(() {
-                      muscle = null;
-                      equipment = null;
-                    }),
-                    child: const Text('Limpiar'),
+                  Material(
+                    color: p.elevated,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      onTap: () => setState(() {
+                        muscle = null;
+                        equipment = null;
+                      }),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: p.border),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'Limpiar',
+                          style: TextStyle(
+                            fontFamily: 'DM Sans',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: p.text,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -472,6 +559,56 @@ class _FilterDialogState extends State<_FilterDialog> {
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterOptionChip extends StatelessWidget {
+  const _FilterOptionChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.gains;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? p.primary : p.elevated,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border.all(color: selected ? p.primary : p.border),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'DM Sans',
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : p.text,
+              ),
+            ),
           ),
         ),
       ),
