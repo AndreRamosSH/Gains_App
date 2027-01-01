@@ -143,11 +143,12 @@ class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
                                 equipment: equipment,
                               ),
                             );
-                        if (result != null && mounted)
+                        if (result != null && mounted) {
                           setState(() {
                             muscle = result.muscle;
                             equipment = result.equipment;
                           });
+                        }
                       },
                     ),
                     if (count > 0)
@@ -224,8 +225,9 @@ class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
                               onTap: exists
                                   ? null
                                   : () => setState(() {
-                                      if (!selected.add(exercise.id))
+                                      if (!selected.add(exercise.id)) {
                                         selected.remove(exercise.id);
+                                      }
                                     }),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(

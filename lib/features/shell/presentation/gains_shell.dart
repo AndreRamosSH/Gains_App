@@ -80,8 +80,9 @@ Future<void> _startRoutine(
         ],
       ),
     );
-    if (resume == true && context.mounted)
+    if (resume == true && context.mounted) {
       await _showWorkout(context, ref, active, femaleAvatar);
+    }
     return;
   }
   if (routine.exercises.isEmpty) return;

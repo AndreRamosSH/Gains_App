@@ -165,7 +165,7 @@ class RoutineDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.gains;
     final list = ref.watch(routinesProvider).where((r) => r.id == routineId);
-    if (list.isEmpty)
+    if (list.isEmpty) {
       return Scaffold(
         body: Center(
           child: TextButton(
@@ -174,6 +174,7 @@ class RoutineDetailScreen extends ConsumerWidget {
           ),
         ),
       );
+    }
     final routine = list.first;
     Future<void> edit() async {
       final result = await Navigator.push<Routine>(
@@ -721,10 +722,11 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
                                             context,
                                             item,
                                           );
-                                      if (result != null && mounted)
+                                      if (result != null && mounted) {
                                         setState(
                                           () => exercises[index] = result,
                                         );
+                                      }
                                     },
                                     onDelete: () => setState(
                                       () => exercises.removeAt(index),
