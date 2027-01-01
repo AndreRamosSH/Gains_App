@@ -6,6 +6,8 @@ import 'package:gains/design_system/gains_theme.dart';
 import 'package:gains/features/profile/data/profile_store.dart';
 import 'package:gains/features/profile/domain/user_profile.dart';
 import 'package:gains/features/shell/presentation/gains_shell.dart';
+import 'package:gains/features/workout/domain/workout_session.dart';
+import 'package:gains/features/workout/presentation/workout_screen.dart';
 
 void main() {
   testWidgets('perfil creado se refleja en Inicio y se puede repetir el onboarding', (tester) async {
@@ -117,4 +119,92 @@ void main() {
     expect(container.read(selectedTabProvider), 1);
     expect(find.text('Entrenamiento'), findsOneWidget);
   });
+
+  testWidgets(
+    'iniciar rutina con sesión activa usa diálogo Gains y bottom bar evita semántica duplicada',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final activeSession = WorkoutSessionController(
+        routineName: 'Rutina en curso',
+        exercises: [
+          const WorkoutExercise(
+            id: 'bench',
+            name: 'Press de banca',
+            muscle: 'Pecho',
+            equipment: 'Barra',
+            sets: 3,
+            reps: 8,
+            weight: 60,
+            restSeconds: 90,
+          ),
+        ],
+      );
+
+      final container = ProviderContainer(
+        overrides: [activeWorkoutProvider.overrideWith((ref) => activeSession)],
+      );
+      addTearDown(container.dispose);
+
+      try {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(theme: GainsTheme.dark, home: const GainsShell()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final semantics = tester.ensureSemantics();
+        // Los Tooltip de la barra inferior excluyen semántica para no duplicar labels.
+        for (final label in GainsShell.labels) {
+          final tooltipFinder = find.byTooltip(label);
+          final tooltip = tester.widget<Tooltip>(tooltipFinder);
+          expect(tooltip.excludeFromSemantics, isTrue);
+          final semanticNode = tester.getSemantics(
+            find.descendant(
+              of: tooltipFinder,
+              matching: find.bySemanticsLabel(label),
+            ),
+          );
+          expect(semanticNode.label, label);
+        }
+        semantics.dispose();
+
+        // Intentar iniciar otra rutina muestra el diálogo Gains (no AlertDialog M3).
+        final startButton = find.byTooltip('Iniciar entrenamiento').first;
+        await tester.ensureVisible(startButton);
+        await tester.pumpAndSettle();
+        await tester.tap(startButton);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('active-workout-confirm-dialog')),
+          findsOneWidget,
+        );
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('Entrenamiento activo'), findsOneWidget);
+        expect(find.text('Continuar'), findsOneWidget);
+
+        // Cancelar cierra el diálogo sin abrir WorkoutScreen.
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
+        expect(find.byType(WorkoutScreen), findsNothing);
+
+        // Confirmar reanuda la sesión activa.
+        await tester.tap(startButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continuar'));
+        await tester.pumpAndSettle();
+        expect(find.byType(WorkoutScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        activeSession.dispose();
+      }
+    },
+  );
 }
