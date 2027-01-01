@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gains/design_system/gains_theme.dart';
@@ -7,7 +9,22 @@ import 'package:gains/features/home/presentation/home_screen.dart';
 import 'package:gains/features/profile/data/profile_store.dart';
 import 'package:gains/features/profile/domain/user_profile.dart';
 import 'package:gains/features/settings/presentation/settings_screen.dart';
+import 'package:gains/features/settings/presentation/settings_widgets.dart';
 import 'package:gains/features/shell/presentation/gains_shell.dart';
+import 'package:hugeicons/hugeicons.dart';
+
+bool _fontsLoaded = false;
+
+Future<void> _loadAppFonts() async {
+  if (_fontsLoaded) return;
+  final dmSans = FontLoader('DM Sans')
+    ..addFont(rootBundle.load('assets/fonts/DMSans-Variable.ttf'));
+  final spaceMono = FontLoader('Space Mono')
+    ..addFont(rootBundle.load('assets/fonts/SpaceMono-Regular.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/SpaceMono-Bold.ttf'));
+  await Future.wait([dmSans.load(), spaceMono.load()]);
+  _fontsLoaded = true;
+}
 
 Widget _buildTestApp({
   required ProviderContainer container,
@@ -295,6 +312,97 @@ void main() {
     await _scrollToAndTap(tester, find.text('Peso Objetivo'));
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('Editar Peso Objetivo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('alinea chevrons al borde derecho y no trunca etiquetas en 393 px', (
+    tester,
+  ) async {
+    await _loadAppFonts();
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(profileProvider.notifier).setProfile(UserProfile.demo);
+
+    await tester.pumpWidget(_buildTestApp(container: container));
+    await tester.pumpAndSettle();
+
+    final profileCardRect = tester.getRect(
+      find.byType(SettingsProfileHeaderCard),
+    );
+    final expectedChevronRight = profileCardRect.right - 17.0;
+
+    Finder chevronInside(Finder containerFinder) => find.descendant(
+      of: containerFinder,
+      matching: find.byWidgetPredicate(
+        (w) => w is HugeIcon && w.icon == HugeIcons.strokeRoundedArrowRight01,
+      ),
+    );
+
+    final headerChevronRect = tester.getRect(
+      chevronInside(find.byType(SettingsProfileHeaderCard)),
+    );
+    expect(headerChevronRect.right, closeTo(expectedChevronRight, 1.0));
+
+    final currentWeightValue = tester.widget<Text>(find.text('78.0 KG'));
+    expect(currentWeightValue.style?.fontFamily, 'Space Mono');
+    expect(currentWeightValue.style?.fontSize, 16);
+    expect(currentWeightValue.style?.height, closeTo(22 / 16, 0.001));
+    expect(currentWeightValue.style?.fontWeight, FontWeight.w700);
+
+    Future<void> verifyRow(String label, {bool expectNoTruncation = true}) async {
+      final labelFinder = find.text(label);
+      await tester.scrollUntilVisible(
+        labelFinder,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      if (expectNoTruncation) {
+        final paragraph = tester.renderObject<RenderParagraph>(labelFinder);
+        expect(
+          paragraph.didExceedMaxLines,
+          isFalse,
+          reason: 'La etiqueta "$label" no debe truncarse en 393 px',
+        );
+      }
+
+      final rowFinder = find.ancestor(
+        of: labelFinder,
+        matching: find.byType(SettingsRow),
+      );
+      final chevronRect = tester.getRect(chevronInside(rowFinder));
+      expect(
+        chevronRect.right,
+        closeTo(expectedChevronRight, 1.0),
+        reason: 'El chevron de "$label" debe alinearse al borde derecho',
+      );
+    }
+
+    for (final label in const [
+      'Nombre',
+      'Peso Actual',
+      'Peso Objetivo',
+      'Días de Entrenamiento',
+      'Venc. Mensualidad',
+      'Descanso por Defecto',
+      'Unidad de Carga',
+      'Idioma',
+      'Volver a ver la bienvenida',
+      'Github',
+      'Limpiar historial',
+      'Restablecer Datos',
+    ]) {
+      await verifyRow(label);
+    }
+
+    final previewHeading = tester.widget<Text>(find.text('Estado de Inicio'));
+    expect(previewHeading.style?.fontSize, 16);
+    expect(previewHeading.style?.height, closeTo(22 / 16, 0.001));
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gains/design_system/gains_theme.dart';
@@ -7,9 +9,23 @@ import 'package:gains/features/profile/data/profile_store.dart';
 import 'package:gains/features/profile/domain/user_profile.dart';
 import 'package:gains/features/progress/presentation/attendance_stats_screen.dart';
 import 'package:gains/features/progress/presentation/body_weight_stats_screen.dart';
+import 'package:gains/features/progress/presentation/progress_charts.dart';
 import 'package:gains/features/progress/presentation/progress_screen.dart';
 import 'package:gains/features/progress/presentation/records_stats_screen.dart';
 import 'package:gains/features/progress/presentation/volume_stats_screen.dart';
+
+bool _progressFontsLoaded = false;
+
+Future<void> _loadProgressFonts() async {
+  if (_progressFontsLoaded) return;
+  final dmSans = FontLoader('DM Sans')
+    ..addFont(rootBundle.load('assets/fonts/DMSans-Variable.ttf'));
+  final spaceMono = FontLoader('Space Mono')
+    ..addFont(rootBundle.load('assets/fonts/SpaceMono-Regular.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/SpaceMono-Bold.ttf'));
+  await Future.wait([dmSans.load(), spaceMono.load()]);
+  _progressFontsLoaded = true;
+}
 
 Widget _wrapProgress({
   ThemeMode themeMode = ThemeMode.light,
@@ -231,4 +247,54 @@ void main() {
     expect(find.byType(BodyWeightStatsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'alinea badge de racha al borde derecho y no trunca título de volumen en 393 px',
+    (tester) async {
+      await _loadProgressFonts();
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_wrapProgress());
+      await tester.pumpAndSettle();
+
+      // 1. Card Asistencia: el badge de racha debe alinearse al borde derecho.
+      final attendanceCardRect = tester.getRect(
+        find.byKey(const Key('progress_attendance_card')),
+      );
+      final streakBadgeRect = tester.getRect(
+        find.byKey(const Key('progress_streak_badge')),
+      );
+      expect(
+        streakBadgeRect.right,
+        closeTo(attendanceCardRect.right - 17.0, 1.0),
+      );
+      expect(streakBadgeRect.left, greaterThan(attendanceCardRect.center.dx));
+
+      // 2. Card Volumen: el título cabe completo en 1 línea junto al toggle.
+      final volumeTitleFinder = find.text('Volumen de Entrenamiento');
+      await tester.scrollUntilVisible(
+        volumeTitleFinder,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      final volumeCardRect = tester.getRect(
+        find.byKey(const Key('progress_volume_card')),
+      );
+      final titleParagraph = tester.renderObject<RenderParagraph>(
+        volumeTitleFinder,
+      );
+      expect(titleParagraph.didExceedMaxLines, isFalse);
+
+      final titleRect = tester.getRect(volumeTitleFinder);
+      final toggleRect = tester.getRect(find.byType(SegmentedPeriodToggle));
+      expect(titleRect.height, inInclusiveRange(19.0, 24.0));
+      expect(titleRect.right, lessThanOrEqualTo(toggleRect.left));
+      expect(toggleRect.right, closeTo(volumeCardRect.right - 17.0, 1.0));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
