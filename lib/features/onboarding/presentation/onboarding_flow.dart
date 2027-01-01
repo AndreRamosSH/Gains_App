@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../design_system/gains_splash_logo.dart';
 import '../../../design_system/gains_theme.dart';
 
 /// Profile gathered during onboarding. It lives in memory until persistence is added.
@@ -532,14 +533,7 @@ class _Splash extends StatelessWidget {
                 ),
               ),
             ),
-            Center(
-              child: SvgPicture.asset(
-                'assets/figma/logo_splash.svg',
-                width: 150,
-                height: 150,
-                colorFilter: _logoColorFilter(context),
-              ),
-            ),
+            const Center(child: GainsSplashLogo()),
           ],
         ),
       ),
