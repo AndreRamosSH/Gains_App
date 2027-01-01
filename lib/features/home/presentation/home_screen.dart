@@ -89,6 +89,7 @@ class HomeScreen extends StatelessWidget {
                     'Buenos días, ${name.trim().isEmpty ? 'André' : name}',
                     style: Theme.of(context).textTheme.headlineMedium,
                     maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
                   Text(
