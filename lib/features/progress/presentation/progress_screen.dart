@@ -186,39 +186,43 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
             children: [
               Row(
                 children: [
-                  Flexible(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => _pickMonth(now),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 2,
-                          vertical: 2,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                formatMonthYear(_visibleMonth),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium,
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _pickMonth(now),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 2,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  formatMonthYear(_visibleMonth),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleMedium,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedArrowDown01,
-                              size: 16,
-                              color: context.gains.text,
-                            ),
-                          ],
+                              const SizedBox(width: 4),
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedArrowDown01,
+                                size: 16,
+                                color: context.gains.text,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Container(
+                    key: const Key('progress_streak_badge'),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 4,
@@ -232,7 +236,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                       children: [
                         HugeIcon(
                           icon: HugeIcons.strokeRoundedFire02,
-                          size: 15,
+                          size: 16,
                           color: context.gains.gold,
                         ),
                         const SizedBox(width: 4),
@@ -274,15 +278,20 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Volumen de Entrenamiento',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 20 / 15,
-                            fontWeight: FontWeight.w500,
-                            color: context.gains.secondary,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Volumen de Entrenamiento',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 16,
+                              height: 22 / 16,
+                              letterSpacing: -0.2,
+                              fontWeight: FontWeight.w500,
+                              color: context.gains.secondary,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -301,7 +310,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   SegmentedPeriodToggle(
                     labels: const ['Semana', 'Mes'],
                     selectedIndex: _volumeMode,
@@ -439,7 +448,7 @@ class _ProgressHeader extends StatelessWidget {
                 ])
               : null,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 4),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,7 +459,7 @@ class _ProgressHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               Text(
                 'MÉTRICAS Y RENDIMIENTO',
                 maxLines: 1,
