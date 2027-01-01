@@ -221,4 +221,42 @@ void main() {
       }
     }
   });
+
+  testWidgets('los diálogos se centran y limitan su ancho en escritorio', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final c = WorkoutSessionController(routineName: 'Rutina', exercises: [exercise]);
+    await tester.pumpWidget(MaterialApp(theme: GainsTheme.light, home: WorkoutScreen(controller: c, onMinimize: () {}, onSave: (_) {}, onDiscard: () {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Terminar entrenamiento'));
+    await tester.pumpAndSettle();
+    final finishRect = tester.getRect(find.byKey(const ValueKey('workout-finish-dialog')));
+    expect(finishRect.width, lessThanOrEqualTo(340));
+    expect(finishRect.center.dx, closeTo(600, 1));
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Completar serie 1'));
+    await tester.tap(find.byTooltip('Completar serie 1'));
+    await tester.pumpAndSettle();
+    final restRect = tester.getRect(find.byKey(const ValueKey('workout-rest-dialog')));
+    expect(restRect.width, lessThanOrEqualTo(340));
+    expect(restRect.center.dx, closeTo(600, 1));
+    await tester.tap(find.text('Omitir descanso'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Terminar entrenamiento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terminar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Descartar entrenamiento'));
+    await tester.pumpAndSettle();
+    final discardRect = tester.getRect(find.byKey(const ValueKey('workout-discard-dialog')));
+    expect(discardRect.width, lessThanOrEqualTo(340));
+    expect(discardRect.center.dx, closeTo(600, 1));
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    c.dispose();
+  });
 }

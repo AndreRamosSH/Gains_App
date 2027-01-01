@@ -59,6 +59,7 @@ class _WorkoutActiveScreen extends StatelessWidget {
         backgroundColor: p.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: ConstrainedBox(
+          key: const ValueKey('workout-finish-dialog'),
           constraints: const BoxConstraints(maxWidth: 340),
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -1208,6 +1209,7 @@ class _RestOverlayState extends State<_RestOverlay> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 340),
         child: Container(
+          key: const ValueKey('workout-rest-dialog'),
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: p.card,
@@ -1400,24 +1402,27 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                             onTap: () async {
                               final discard = await showDialog<bool>(
                                 context: context,
-                                builder: (ctx) => AlertDialog(
-                                  title: const Text(
-                                    '¿Descartar entrenamiento?',
-                                  ),
-                                  content: const Text(
-                                    'Se perderá el progreso de esta sesión.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(ctx, false),
-                                      child: const Text('Cancelar'),
+                                builder: (ctx) => Dialog(
+                                  backgroundColor: p.card,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                                  child: ConstrainedBox(
+                                    key: const ValueKey('workout-discard-dialog'),
+                                    constraints: const BoxConstraints(maxWidth: 340),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(24),
+                                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                        Text('¿Descartar entrenamiento?', style: Theme.of(context).textTheme.titleLarge),
+                                        const SizedBox(height: 8),
+                                        Text('Se perderá el progreso de esta sesión.', style: TextStyle(color: p.secondary, fontSize: 15)),
+                                        const SizedBox(height: 16),
+                                        Row(children: [
+                                          Expanded(child: _SmallButton(label: 'Cancelar', onTap: () => Navigator.pop(ctx, false))),
+                                          const SizedBox(width: 12),
+                                          Expanded(child: _SmallButton(label: 'Descartar', color: const Color(0xffdc2626), foreground: Colors.white, onTap: () => Navigator.pop(ctx, true))),
+                                        ]),
+                                      ]),
                                     ),
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(ctx, true),
-                                      child: const Text('Descartar'),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               );
                               if (discard == true) widget.onDiscard();
