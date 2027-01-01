@@ -11,7 +11,7 @@ import '../../history/data/history_store.dart';
 import '../../home/presentation/home_screen.dart';
 import '../../profile/data/profile_store.dart';
 import '../../profile/domain/user_profile.dart';
-import '../../shell/presentation/gains_shell.dart' hide workoutHistoryProvider;
+import '../../shell/presentation/gains_shell.dart';
 import 'quick_edit_setting_modal.dart';
 import 'settings_widgets.dart';
 

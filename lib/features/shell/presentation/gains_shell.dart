@@ -3,10 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../design_system/gains_theme.dart';
+import '../../history/data/history_store.dart';
+import '../../history/presentation/history_screen.dart';
 import '../../home/presentation/home_screen.dart';
+import '../../profile/data/profile_store.dart';
+import '../../progress/presentation/progress_screen.dart';
 import '../../routines/data/routines_store.dart';
 import '../../routines/domain/routine_models.dart';
 import '../../routines/presentation/routine_screens.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../../workout/domain/workout_session.dart';
 import '../../workout/presentation/workout_screen.dart';
 
@@ -18,7 +23,6 @@ final previewThemeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
 final activeWorkoutProvider = StateProvider<WorkoutSessionController?>(
   (ref) => null,
 );
-final workoutHistoryProvider = StateProvider<List<WorkoutSummary>>((ref) => []);
 
 Future<void> _showWorkout(
   BuildContext context,
@@ -42,8 +46,7 @@ Future<void> _showWorkout(
     ref.read(activeWorkoutProvider.notifier).state = null;
     controller.dispose();
     if (result is WorkoutSummary) {
-      final history = ref.read(workoutHistoryProvider);
-      ref.read(workoutHistoryProvider.notifier).state = [result, ...history];
+      ref.read(workoutHistoryProvider.notifier).addSession(result);
       ref.read(selectedTabProvider.notifier).state = 3;
     } else {
       ref.read(selectedTabProvider.notifier).state = 0;
@@ -178,7 +181,15 @@ class GainsShell extends ConsumerWidget {
     final preview = ref.watch(homePreviewProvider);
     final routines = ref.watch(routinesProvider);
     final session = ref.watch(activeWorkoutProvider);
-    final history = ref.watch(workoutHistoryProvider);
+    final profile = ref.watch(profileProvider);
+    final settings = ref.watch(userSettingsProvider);
+    final stats = ref.watch(workoutStatsProvider);
+    final records = ref.watch(personalRecordsProvider);
+    final effectiveName = profile?.name ?? name;
+    final effectiveCurrentWeight = profile?.weightKg ?? currentWeight;
+    final effectiveTargetWeight = profile?.targetWeightKg ?? targetWeight;
+    final effectiveTrainingDays = profile?.trainingDays ?? trainingDays;
+    final effectiveFemaleAvatar = profile?.isFemaleAvatar ?? femaleAvatar;
     final p = context.gains;
     return Scaffold(
       body: Center(
@@ -189,59 +200,71 @@ class GainsShell extends ConsumerWidget {
             child: Column(
               children: [
                 Expanded(
-                  child: selected == 0
-                      ? HomeScreen(
-                          preview: routines.isEmpty
-                              ? HomePreview.empty
-                              : preview,
-                          name: name,
-                          currentWeight: currentWeight,
-                          targetWeight: targetWeight,
-                          trainingDays: trainingDays,
-                          femaleAvatar: femaleAvatar,
-                          routines: [
-                            ...routines
-                                .where((r) => !r.id.startsWith('demo-'))
-                                .toList()
-                                .reversed,
-                            ...routines.where(
-                              (r) => r.id == 'demo-back' || r.id == 'demo-legs',
-                            ),
-                          ].take(3).toList(),
-                          onOpenRoutine: (routine) =>
-                              _openRoutine(context, ref, routine, femaleAvatar),
-                          onStartRoutine: (routine) => _startRoutine(
-                            context,
-                            ref,
-                            routine,
-                            femaleAvatar,
-                          ),
-                          onCreateRoutine: () =>
-                              ref.read(selectedTabProvider.notifier).state = 1,
-                          onOpenProfile: () =>
-                              ref.read(selectedTabProvider.notifier).state = 4,
-                        )
-                      : selected == 1
-                      ? TrainingScreen(
-                          femaleAvatar: femaleAvatar,
-                          onOpenRoutine: (routine) =>
-                              _openRoutine(context, ref, routine, femaleAvatar),
-                          onStartRoutine: (routine) => _startRoutine(
-                            context,
-                            ref,
-                            routine,
-                            femaleAvatar,
-                          ),
-                          onCreateRoutine: () => _createRoutine(context, ref),
-                        )
-                      : selected == 3 && history.isNotEmpty
-                      ? _HistoryPreview(summaries: history)
-                      : _PreviewPage(
-                          title: labels[selected],
-                          icon: icons[selected],
-                          showControls: selected == 4,
-                          onReplay: onReplay,
+                  child: switch (selected) {
+                    0 => HomeScreen(
+                      preview: routines.isEmpty ? HomePreview.empty : preview,
+                      name: effectiveName,
+                      currentWeight: effectiveCurrentWeight,
+                      targetWeight: effectiveTargetWeight,
+                      trainingDays: effectiveTrainingDays,
+                      femaleAvatar: effectiveFemaleAvatar,
+                      weightUnit: settings.weightUnit,
+                      weeklyAttendance: stats.weeklyAttendance,
+                      latestRecord: records.isEmpty ? null : records.first,
+                      isDataEmpty: settings.previewEmptyData,
+                      routines: [
+                        ...routines
+                            .where((r) => !r.id.startsWith('demo-'))
+                            .toList()
+                            .reversed,
+                        ...routines.where(
+                          (r) => r.id == 'demo-back' || r.id == 'demo-legs',
                         ),
+                      ].take(3).toList(),
+                      onOpenRoutine: (routine) => _openRoutine(
+                        context,
+                        ref,
+                        routine,
+                        effectiveFemaleAvatar,
+                      ),
+                      onStartRoutine: (routine) => _startRoutine(
+                        context,
+                        ref,
+                        routine,
+                        effectiveFemaleAvatar,
+                      ),
+                      onCreateRoutine: () =>
+                          ref.read(selectedTabProvider.notifier).state = 1,
+                      onOpenProfile: () =>
+                          ref.read(selectedTabProvider.notifier).state = 4,
+                    ),
+                    1 => TrainingScreen(
+                      femaleAvatar: effectiveFemaleAvatar,
+                      onOpenRoutine: (routine) => _openRoutine(
+                        context,
+                        ref,
+                        routine,
+                        effectiveFemaleAvatar,
+                      ),
+                      onStartRoutine: (routine) => _startRoutine(
+                        context,
+                        ref,
+                        routine,
+                        effectiveFemaleAvatar,
+                      ),
+                      onCreateRoutine: () => _createRoutine(context, ref),
+                    ),
+                    2 => const ProgressScreen(),
+                    3 => HistoryScreen(
+                      onStartTraining: () =>
+                          ref.read(selectedTabProvider.notifier).state = 1,
+                    ),
+                    _ => SettingsScreen(
+                      onReplay: onReplay,
+                      onOpenHomePreview: () =>
+                          ref.read(selectedTabProvider.notifier).state = 0,
+                    ),
+                  },
                 ),
                 if (session != null ||
                     (selected == 0 && preview == HomePreview.workoutMinimized))
@@ -249,8 +272,12 @@ class GainsShell extends ConsumerWidget {
                     controller: session,
                     onOpen: session == null
                         ? null
-                        : () =>
-                              _showWorkout(context, ref, session, femaleAvatar),
+                        : () => _showWorkout(
+                            context,
+                            ref,
+                            session,
+                            effectiveFemaleAvatar,
+                          ),
                   ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(
@@ -441,141 +468,5 @@ class _WorkoutPill extends StatelessWidget {
     return controller == null
         ? content()
         : AnimatedBuilder(animation: controller!, builder: (_, _) => content());
-  }
-}
-
-class _HistoryPreview extends StatelessWidget {
-  const _HistoryPreview({required this.summaries});
-  final List<WorkoutSummary> summaries;
-  @override
-  Widget build(BuildContext context) {
-    final p = context.gains;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-      children: [
-        Text('Historial', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 20),
-        for (final summary in summaries) ...[
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: p.card,
-              border: Border.all(color: p.border),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  summary.routineName,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${summary.completedSets} ${summary.completedSets == 1 ? 'serie' : 'series'} · ${summary.volume.toStringAsFixed(1)} kg de volumen',
-                  style: TextStyle(color: p.secondary),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Guardado durante esta vista previa',
-                  style: TextStyle(fontSize: 12, color: p.muted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-      ],
-    );
-  }
-}
-
-class _PreviewPage extends ConsumerWidget {
-  const _PreviewPage({
-    required this.title,
-    required this.icon,
-    required this.showControls,
-    this.onReplay,
-  });
-  final String title;
-  final List<List<dynamic>> icon;
-  final bool showControls;
-  final VoidCallback? onReplay;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.gains;
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.headlineMedium),
-          if (showControls) ...[
-            const SizedBox(height: 28),
-            Text('Vista previa', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(
-              'Prueba los estados de Inicio y los temas del diseño.',
-              style: TextStyle(color: p.secondary),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final state in HomePreview.values)
-                  ChoiceChip(
-                    label: Text(switch (state) {
-                      HomePreview.populated => 'Con rutinas',
-                      HomePreview.empty => 'Sin rutinas',
-                      HomePreview.workoutMinimized => 'Entreno minimizado',
-                    }),
-                    selected: ref.watch(homePreviewProvider) == state,
-                    onSelected: (_) {
-                      ref.read(homePreviewProvider.notifier).state = state;
-                      ref.read(selectedTabProvider.notifier).state = 0;
-                    },
-                  ),
-              ],
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Modo oscuro'),
-              value: ref.watch(previewThemeProvider) == ThemeMode.dark,
-              onChanged: (value) =>
-                  ref.read(previewThemeProvider.notifier).state = value
-                  ? ThemeMode.dark
-                  : ThemeMode.light,
-            ),
-            TextButton(
-              onPressed: onReplay,
-              child: const Text('Volver a ver la bienvenida'),
-            ),
-          ] else
-            Expanded(
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    HugeIcon(icon: icon, size: 48, color: p.muted),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Próximamente',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Esta sección se construirá en la siguiente etapa.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: p.secondary),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }
