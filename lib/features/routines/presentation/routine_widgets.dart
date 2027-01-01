@@ -1,7 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../design_system/gains_theme.dart';
+import '../../profile/data/profile_store.dart';
+import '../../profile/domain/user_profile.dart';
 import '../domain/routine_models.dart';
+
+/// Color semántico de error/peligro adaptado a tema claro y oscuro.
+Color routineDangerColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? const Color(0xfff87171)
+    : const Color(0xffdc2626);
+
+/// Lee la unidad de peso configurada sin fallar si no hay [ProviderScope].
+WeightUnit resolveRoutineWeightUnit(
+  BuildContext context, {
+  WeightUnit? overrideUnit,
+}) {
+  if (overrideUnit != null) return overrideUnit;
+  if (context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() ==
+      null) {
+    return WeightUnit.kg;
+  }
+  return ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(userSettingsProvider).weightUnit;
+}
+
+/// Construye un subárbol reactivo a [userSettingsProvider] cuando existe
+/// [ProviderScope], o usa [WeightUnit.kg] como respaldo en pruebas aisladas.
+Widget buildWithRoutineWeightUnit(
+  BuildContext context, {
+  WeightUnit? overrideUnit,
+  required Widget Function(BuildContext context, WeightUnit unit) builder,
+}) {
+  if (overrideUnit != null) return builder(context, overrideUnit);
+  final hasScope =
+      context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+      null;
+  if (!hasScope) return builder(context, WeightUnit.kg);
+  return Consumer(
+    builder: (context, ref, _) {
+      final unit = ref.watch(userSettingsProvider.select((s) => s.weightUnit));
+      return builder(context, unit);
+    },
+  );
+}
 
 class GainsIconButton extends StatelessWidget {
   const GainsIconButton({
@@ -54,6 +99,7 @@ class RoutineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
       color: p.card,
       borderRadius: BorderRadius.circular(16),
@@ -93,7 +139,10 @@ class RoutineCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       '${routine.totalSets} ${routine.totalSets == 1 ? 'serie' : 'series'} · ${routine.exercises.length} ${routine.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}',
-                      style: TextStyle(fontSize: 14, color: p.muted),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: isDark ? p.secondary : p.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -161,87 +210,100 @@ class RoutineExerciseTile extends StatelessWidget {
     required this.item,
     this.onTap,
     this.onDelete,
+    this.weightUnit,
   });
   final RoutineExercise item;
   final VoidCallback? onTap, onDelete;
+  final WeightUnit? weightUnit;
   @override
-  Widget build(BuildContext context) {
-    final p = context.gains;
-    return Material(
-      color: p.card,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
+  Widget build(BuildContext context) => buildWithRoutineWeightUnit(
+    context,
+    overrideUnit: weightUnit,
+    builder: (context, unit) {
+      final p = context.gains;
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final weightText = formatWeight(
+        item.weight,
+        unit,
+        decimals: 1,
+        trimTrailingZero: false,
+      );
+      return Material(
+        color: p.card,
         borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: p.card,
-            border: Border.all(color: p.border),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .08),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: p.elevated,
-                  border: Border.all(color: p.border),
-                  borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: p.card,
+              border: Border.all(color: p.border),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .08),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
                 ),
-                child: Center(
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedBodyPartMuscle,
-                    color: p.muted,
-                    size: 24,
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: p.elevated,
+                    border: Border.all(color: p.border),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Center(
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedBodyPartMuscle,
+                      color: isDark ? p.secondary : p.muted,
+                      size: 24,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.exercise.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${item.sets} ${item.sets == 1 ? 'serie' : 'series'} × ${item.reps} reps · ${item.weight.toStringAsFixed(1)} kg',
-                      style: TextStyle(fontSize: 14, color: p.secondary),
-                    ),
-                  ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.exercise.name,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${item.sets} ${item.sets == 1 ? 'serie' : 'series'} × ${item.reps} reps · $weightText',
+                        style: TextStyle(fontSize: 14, color: p.secondary),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (onDelete != null)
-                IconButton(
-                  tooltip: 'Quitar ejercicio',
-                  onPressed: onDelete,
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedDelete02,
+                if (onDelete != null)
+                  IconButton(
+                    tooltip: 'Quitar ejercicio',
+                    onPressed: onDelete,
+                    icon: HugeIcon(
+                      icon: HugeIcons.strokeRoundedDelete02,
+                      size: 20,
+                      color: p.secondary,
+                    ),
+                  )
+                else
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedDragDropVertical,
                     size: 20,
                     color: p.secondary,
                   ),
-                )
-              else
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedDragDropVertical,
-                  size: 20,
-                  color: p.secondary,
-                ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 }
