@@ -10,7 +10,13 @@ import 'exercise_picker.dart';
 import 'routine_widgets.dart';
 
 class TrainingScreen extends ConsumerWidget {
-  const TrainingScreen({super.key, required this.onOpenRoutine, required this.onCreateRoutine, required this.onStartRoutine, this.femaleAvatar = false});
+  const TrainingScreen({
+    super.key,
+    required this.onOpenRoutine,
+    required this.onCreateRoutine,
+    required this.onStartRoutine,
+    this.femaleAvatar = false,
+  });
   final ValueChanged<Routine> onOpenRoutine, onStartRoutine;
   final VoidCallback onCreateRoutine;
   final bool femaleAvatar;
@@ -18,106 +24,382 @@ class TrainingScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.gains;
     final routines = ref.watch(routinesProvider);
-    return Stack(children: [
-      ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 88), children: [
-        Row(children: [
-          SvgPicture.asset('assets/figma/logo_home.svg', width: 40, height: 40,
-            colorFilter: Theme.of(context).brightness == Brightness.dark ? const ColorFilter.matrix([-1,0,0,0,255,0,-1,0,0,255,0,0,-1,0,255,0,0,0,1,0]) : null),
-          const SizedBox(width: 4),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Entrenamiento', style: Theme.of(context).textTheme.headlineMedium),
-            Text('NO PAIN NO GAIN', style: TextStyle(fontSize: 14, color: p.secondary)),
-          ])),
-        ]),
-        const SizedBox(height: 20),
-        if (routines.isEmpty)
-          Padding(padding: const EdgeInsets.only(top: 70), child: Column(children: [
-            Image.asset('assets/figma/cat_${femaleAvatar ? 'female' : 'male'}_ready.png', width: 100, height: 100, fit: BoxFit.contain),
-            const SizedBox(height: 12),
-            Text('Aún no tienes rutinas', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text('Crea tu primera rutina y empieza a entrenar.', textAlign: TextAlign.center, style: TextStyle(color: p.secondary)),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onCreateRoutine, child: const Text('Crear rutina')),
-          ]))
-        else for (final routine in routines) ...[
-          RoutineCard(routine: routine, onTap: () => onOpenRoutine(routine), onStart: () => onStartRoutine(routine)),
-          const SizedBox(height: 12),
-        ],
-      ]),
-      Positioned(right: 20, bottom: 8, child: Tooltip(message: 'Crear rutina', child: Material(
-        color: p.primary, elevation: 5, shadowColor: p.primary.withValues(alpha: .25), borderRadius: BorderRadius.circular(16),
-        child: InkWell(onTap: onCreateRoutine, borderRadius: BorderRadius.circular(16), child: const SizedBox(width: 56, height: 56, child: Center(child: HugeIcon(icon: HugeIcons.strokeRoundedAdd01, color: Colors.white, size: 24)))),
-      ))),
-    ]);
+    return Stack(
+      children: [
+        ListView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 88),
+          children: [
+            Row(
+              children: [
+                SvgPicture.asset(
+                  'assets/figma/logo_home.svg',
+                  width: 40,
+                  height: 40,
+                  colorFilter: Theme.of(context).brightness == Brightness.dark
+                      ? const ColorFilter.matrix([
+                          -1,
+                          0,
+                          0,
+                          0,
+                          255,
+                          0,
+                          -1,
+                          0,
+                          0,
+                          255,
+                          0,
+                          0,
+                          -1,
+                          0,
+                          255,
+                          0,
+                          0,
+                          0,
+                          1,
+                          0,
+                        ])
+                      : null,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Entrenamiento',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      Text(
+                        'NO PAIN NO GAIN',
+                        style: TextStyle(fontSize: 14, color: p.secondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            if (routines.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 70),
+                child: Column(
+                  children: [
+                    Image.asset(
+                      'assets/figma/cat_${femaleAvatar ? 'female' : 'male'}_ready.png',
+                      width: 100,
+                      height: 100,
+                      fit: BoxFit.contain,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Aún no tienes rutinas',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Crea tu primera rutina y empieza a entrenar.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: p.secondary),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: onCreateRoutine,
+                      child: const Text('Crear rutina'),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (final routine in routines) ...[
+                RoutineCard(
+                  routine: routine,
+                  onTap: () => onOpenRoutine(routine),
+                  onStart: () => onStartRoutine(routine),
+                ),
+                const SizedBox(height: 12),
+              ],
+          ],
+        ),
+        Positioned(
+          right: 20,
+          bottom: 8,
+          child: Tooltip(
+            message: 'Crear rutina',
+            child: Material(
+              color: p.primary,
+              elevation: 5,
+              shadowColor: p.primary.withValues(alpha: .25),
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: onCreateRoutine,
+                borderRadius: BorderRadius.circular(16),
+                child: const SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: Center(
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedAdd01,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
 class RoutineDetailScreen extends ConsumerWidget {
-  const RoutineDetailScreen({super.key, required this.routineId, required this.onStart});
+  const RoutineDetailScreen({
+    super.key,
+    required this.routineId,
+    required this.onStart,
+  });
   final String routineId;
   final ValueChanged<Routine> onStart;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.gains;
     final list = ref.watch(routinesProvider).where((r) => r.id == routineId);
-    if (list.isEmpty) return Scaffold(body: Center(child: TextButton(onPressed: () => Navigator.pop(context), child: const Text('Volver'))));
+    if (list.isEmpty)
+      return Scaffold(
+        body: Center(
+          child: TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Volver'),
+          ),
+        ),
+      );
     final routine = list.first;
     Future<void> edit() async {
-      final result = await Navigator.push<Routine>(context, MaterialPageRoute(builder: (_) => RoutineEditorScreen(initial: routine)));
+      final result = await Navigator.push<Routine>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RoutineEditorScreen(initial: routine),
+        ),
+      );
       if (result != null) ref.read(routinesProvider.notifier).save(result);
     }
+
     return Scaffold(
-      body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 393), child: SafeArea(child: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(20, 24, 20, 0), child: Row(children: [
-          GainsIconButton(icon: HugeIcons.strokeRoundedArrowLeft01, label: 'Volver', onTap: () => Navigator.pop(context)),
-          const SizedBox(width: 12),
-          Expanded(child: Text(routine.name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleLarge)),
-          const SizedBox(width: 12),
-          PopupMenuButton<String>(
-            tooltip: 'Opciones de rutina',
-            onSelected: (value) async {
-              if (value == 'edit') await edit();
-              if (value == 'delete' && context.mounted) {
-                final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Eliminar rutina'), content: Text('¿Quieres eliminar ${routine.name}?'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar'))]));
-                if (ok == true && context.mounted) { ref.read(routinesProvider.notifier).remove(routine.id); Navigator.pop(context); }
-              }
-            },
-            itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Editar rutina')), PopupMenuItem(value: 'delete', child: Text('Eliminar rutina'))],
-            child: Container(width: 40, height: 40, decoration: BoxDecoration(color: p.elevated, border: Border.all(color: p.border), borderRadius: BorderRadius.circular(12)), child: Center(child: HugeIcon(icon: HugeIcons.strokeRoundedMoreVertical, size: 20, color: p.text))),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 393),
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: Row(
+                    children: [
+                      GainsIconButton(
+                        icon: HugeIcons.strokeRoundedArrowLeft01,
+                        label: 'Volver',
+                        onTap: () => Navigator.pop(context),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          routine.name,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      PopupMenuButton<String>(
+                        tooltip: 'Opciones de rutina',
+                        onSelected: (value) async {
+                          if (value == 'edit') await edit();
+                          if (value == 'delete' && context.mounted) {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Eliminar rutina'),
+                                content: Text(
+                                  '¿Quieres eliminar ${routine.name}?',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Cancelar'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: const Text('Eliminar'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (ok == true && context.mounted) {
+                              ref
+                                  .read(routinesProvider.notifier)
+                                  .remove(routine.id);
+                              Navigator.pop(context);
+                            }
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Editar rutina'),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Eliminar rutina'),
+                          ),
+                        ],
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: p.elevated,
+                            border: Border.all(color: p.border),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Center(
+                            child: HugeIcon(
+                              icon: HugeIcons.strokeRoundedMoreVertical,
+                              size: 20,
+                              color: p.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: p.card,
+                          border: Border.all(color: p.border),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final focus in routine.focus)
+                                  FocusBadge(focus.toUpperCase()),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 16,
+                              runSpacing: 8,
+                              children: [
+                                _SummaryLabel(
+                                  icon: HugeIcons.strokeRoundedWeight,
+                                  text:
+                                      '${routine.exercises.length} ${routine.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}',
+                                ),
+                                _SummaryLabel(
+                                  icon: HugeIcons.strokeRoundedTick01,
+                                  text:
+                                      '${routine.totalSets} ${routine.totalSets == 1 ? 'serie' : 'series'}',
+                                ),
+                                _SummaryLabel(
+                                  icon: HugeIcons.strokeRoundedTimer02,
+                                  text:
+                                      '${(routine.totalSets * 5).clamp(5, 999)} min',
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'EJERCICIOS',
+                              style: TextStyle(
+                                color: p.secondary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: .5,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: edit,
+                            child: const Text('+ Añadir'),
+                          ),
+                        ],
+                      ),
+                      for (final item in routine.exercises) ...[
+                        RoutineExerciseTile(item: item, onTap: edit),
+                        const SizedBox(height: 12),
+                      ],
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: routine.exercises.isEmpty
+                          ? null
+                          : () => onStart(routine),
+                      child: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedPlay,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ])),
-        Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 20), children: [
-          Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: p.card, border: Border.all(color: p.border), borderRadius: BorderRadius.circular(16)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(spacing: 6, runSpacing: 6, children: [for (final focus in routine.focus) FocusBadge(focus.toUpperCase())]),
-              const SizedBox(height: 12),
-              Wrap(spacing: 16, runSpacing: 8, children: [
-                _SummaryLabel(icon: HugeIcons.strokeRoundedWeight, text: '${routine.exercises.length} ${routine.exercises.length == 1 ? 'ejercicio' : 'ejercicios'}'),
-                _SummaryLabel(icon: HugeIcons.strokeRoundedTick01, text: '${routine.totalSets} ${routine.totalSets == 1 ? 'serie' : 'series'}'),
-                _SummaryLabel(icon: HugeIcons.strokeRoundedTimer02, text: '${(routine.totalSets * 5).clamp(5, 999)} min'),
-              ]),
-            ])),
-          const SizedBox(height: 20),
-          Row(children: [Expanded(child: Text('EJERCICIOS', style: TextStyle(color: p.secondary, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .5))), TextButton(onPressed: edit, child: const Text('+ Añadir'))]),
-          for (final item in routine.exercises) ...[RoutineExerciseTile(item: item, onTap: edit), const SizedBox(height: 12)],
-        ])),
-        Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: routine.exercises.isEmpty ? null : () => onStart(routine), child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay, color: Colors.white, size: 24)))),
-      ])))),
+        ),
+      ),
     );
   }
 }
 
 class _SummaryLabel extends StatelessWidget {
   const _SummaryLabel({required this.icon, required this.text});
-  final List<List<dynamic>> icon; final String text;
-  @override Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [HugeIcon(icon: icon, size: 14, color: context.gains.muted), const SizedBox(width: 4), Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.gains.text))]);
+  final List<List<dynamic>> icon;
+  final String text;
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      HugeIcon(icon: icon, size: 14, color: context.gains.muted),
+      const SizedBox(width: 4),
+      Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: context.gains.text,
+        ),
+      ),
+    ],
+  );
 }
 
 class RoutineEditorScreen extends StatefulWidget {
   const RoutineEditorScreen({super.key, this.initial});
   final Routine? initial;
-  @override State<RoutineEditorScreen> createState() => _RoutineEditorScreenState();
+  @override
+  State<RoutineEditorScreen> createState() => _RoutineEditorScreenState();
 }
 
 class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
@@ -125,92 +407,377 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
   late List<String> focus = [...?widget.initial?.focus];
   late List<RoutineExercise> exercises = [...?widget.initial?.exercises];
   String? error;
-  @override void dispose() { name.dispose(); super.dispose(); }
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
   Future<void> addExercises() async {
-    final chosen = await showExercisePicker(context, alreadyAdded: exercises.map((e) => e.exercise.id).toSet());
-    if (chosen != null && mounted) { setState(() {
-      exercises.addAll(chosen.map((e) => RoutineExercise(exercise: e, loadType: switch (e.equipment) { 'cable' => 'Polea', 'machine' || 'lever' || 'smith' => 'Máquina', 'dumbbell' => 'Mancuernas', _ => 'Barra' })));
-      error = null;
-    }); }
-  }
-  void save() {
-    if (name.text.trim().isEmpty || exercises.isEmpty) {
-      setState(() => error = 'Escribe un nombre y añade al menos un ejercicio.');
-      return;
-    }
-    Navigator.pop(context, Routine(id: widget.initial?.id ?? 'routine-${DateTime.now().microsecondsSinceEpoch}', name: name.text.trim(), focus: [...focus], exercises: [...exercises]));
-  }
-  @override Widget build(BuildContext context) {
-    final p = context.gains;
-    return Scaffold(body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 393), child: SafeArea(child: Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(20, 24, 20, 0), child: Row(children: [
-        GainsIconButton(icon: HugeIcons.strokeRoundedArrowLeft01, label: 'Volver', onTap: () => Navigator.pop(context)),
-        Expanded(child: Text(widget.initial == null ? 'Nueva Rutina' : 'Editar Rutina', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge)),
-        TextButton(onPressed: () => setState(() { name.clear(); focus.clear(); exercises.clear(); error = null; }), child: const Text('Limpiar')),
-      ])),
-      Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 16), children: [
-        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: p.card, border: Border.all(color: p.border), borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('NOMBRE DE LA RUTINA', style: TextStyle(fontSize: 12, color: p.secondary, fontWeight: FontWeight.w600, letterSpacing: .5)),
-          const SizedBox(height: 6),
-          TextField(controller: name, maxLength: 60, decoration: InputDecoration(counterText: '', hintText: 'Ej. Empuje — Pecho y Tríceps', filled: true, fillColor: p.input, isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.border)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.primary)))),
-          const SizedBox(height: 14),
-          Text('ENFOQUE MUSCULAR', style: TextStyle(fontSize: 12, color: p.secondary, fontWeight: FontWeight.w600, letterSpacing: .5)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [for (final value in ['Pecho','Espalda','Piernas','Brazos','Hombros','Core','Full Body'])
-            SizedBox(width: switch (value) { 'Pecho' => 64, 'Espalda' => 76, 'Piernas' => 75, 'Brazos' => 70, 'Hombros' => 80, 'Core' => 60, _ => 90 }, child: Semantics(
-              button: true,
-              selected: focus.contains(value),
-              child: Material(
-                color: focus.contains(value) ? p.primary : p.elevated,
-                borderRadius: BorderRadius.circular(10),
-                child: InkWell(
-                  onTap: () => setState(() { if (focus.contains(value)) { focus.remove(value); } else { focus.add(value); } }),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                    decoration: BoxDecoration(border: Border.all(color: focus.contains(value) ? p.primary : p.border), borderRadius: BorderRadius.circular(10)),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: TextStyle(fontSize: 12, height: 14 / 12, letterSpacing: .3, fontWeight: FontWeight.w600, color: focus.contains(value) ? Colors.white : p.secondary))),
-                  ),
-                ),
-              ),
-            ))]),
-        ])),
-        const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: Text('EJERCICIOS (${exercises.length})', style: TextStyle(fontSize: 12, color: p.secondary, fontWeight: FontWeight.w600, letterSpacing: .5))),
-          Material(
-            color: p.primary, borderRadius: BorderRadius.circular(999),
-            child: InkWell(onTap: addExercises, borderRadius: BorderRadius.circular(999),
-              child: const Padding(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  HugeIcon(icon: HugeIcons.strokeRoundedAdd01, size: 16, color: Colors.white),
-                  SizedBox(width: 6),
-                  Text('Añadir', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-                ]),
-              ),
+    final chosen = await showExercisePicker(
+      context,
+      alreadyAdded: exercises.map((e) => e.exercise.id).toSet(),
+    );
+    if (chosen != null && mounted) {
+      setState(() {
+        exercises.addAll(
+          chosen.map(
+            (e) => RoutineExercise(
+              exercise: e,
+              loadType: switch (e.equipment) {
+                'cable' => 'Polea',
+                'machine' || 'lever' || 'smith' => 'Máquina',
+                'dumbbell' => 'Mancuernas',
+                _ => 'Barra',
+              },
             ),
           ),
-        ]),
-        if (exercises.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('Añade ejercicios a tu rutina', style: TextStyle(color: p.muted)))),
-        ReorderableListView.builder(
-          shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), buildDefaultDragHandles: false,
-          itemCount: exercises.length,
-          onReorderItem: (oldIndex, newIndex) => setState(() { final item = exercises.removeAt(oldIndex); exercises.insert(newIndex, item); }),
-          itemBuilder: (context, index) {
-            final item = exercises[index];
-            return Padding(key: ValueKey(item.exercise.id), padding: const EdgeInsets.only(bottom: 12), child: Row(children: [
-              Expanded(child: RoutineExerciseTile(item: item, onTap: () async {
-                final result = await showExerciseConfiguration(context, item);
-                if (result != null && mounted) setState(() => exercises[index] = result);
-              }, onDelete: () => setState(() => exercises.removeAt(index)))),
-              ReorderableDragStartListener(index: index, child: Padding(padding: const EdgeInsets.all(8), child: HugeIcon(icon: HugeIcons.strokeRoundedDragDropVertical, size: 20, color: p.secondary))),
-            ]));
-          },
+        );
+        error = null;
+      });
+    }
+  }
+
+  void save() {
+    if (name.text.trim().isEmpty || exercises.isEmpty) {
+      setState(
+        () => error = 'Escribe un nombre y añade al menos un ejercicio.',
+      );
+      return;
+    }
+    Navigator.pop(
+      context,
+      Routine(
+        id:
+            widget.initial?.id ??
+            'routine-${DateTime.now().microsecondsSinceEpoch}',
+        name: name.text.trim(),
+        focus: [...focus],
+        exercises: [...exercises],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.gains;
+    return Scaffold(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 393),
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: Row(
+                    children: [
+                      GainsIconButton(
+                        icon: HugeIcons.strokeRoundedArrowLeft01,
+                        label: 'Volver',
+                        onTap: () => Navigator.pop(context),
+                      ),
+                      Expanded(
+                        child: Text(
+                          widget.initial == null
+                              ? 'Nueva Rutina'
+                              : 'Editar Rutina',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          name.clear();
+                          focus.clear();
+                          exercises.clear();
+                          error = null;
+                        }),
+                        child: const Text('Limpiar'),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: p.card,
+                          border: Border.all(color: p.border),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'NOMBRE DE LA RUTINA',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: p.secondary,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: .5,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: name,
+                              maxLength: 60,
+                              decoration: InputDecoration(
+                                counterText: '',
+                                hintText: 'Ej. Empuje — Pecho y Tríceps',
+                                filled: true,
+                                fillColor: p.input,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: BorderSide(color: p.border),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: BorderSide(color: p.primary),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              'ENFOQUE MUSCULAR',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: p.secondary,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: .5,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final value in [
+                                  'Pecho',
+                                  'Espalda',
+                                  'Piernas',
+                                  'Brazos',
+                                  'Hombros',
+                                  'Core',
+                                  'Full Body',
+                                ])
+                                  SizedBox(
+                                    width: switch (value) {
+                                      'Pecho' => 64,
+                                      'Espalda' => 76,
+                                      'Piernas' => 75,
+                                      'Brazos' => 70,
+                                      'Hombros' => 80,
+                                      'Core' => 60,
+                                      _ => 90,
+                                    },
+                                    child: Semantics(
+                                      button: true,
+                                      selected: focus.contains(value),
+                                      child: Material(
+                                        color: focus.contains(value)
+                                            ? p.primary
+                                            : p.elevated,
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: InkWell(
+                                          onTap: () => setState(() {
+                                            if (focus.contains(value)) {
+                                              focus.remove(value);
+                                            } else {
+                                              focus.add(value);
+                                            }
+                                          }),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 8,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              border: Border.all(
+                                                color: focus.contains(value)
+                                                    ? p.primary
+                                                    : p.border,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                value,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  height: 14 / 12,
+                                                  letterSpacing: .3,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: focus.contains(value)
+                                                      ? Colors.white
+                                                      : p.secondary,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'EJERCICIOS (${exercises.length})',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: p.secondary,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: .5,
+                              ),
+                            ),
+                          ),
+                          Material(
+                            color: p.primary,
+                            borderRadius: BorderRadius.circular(999),
+                            child: InkWell(
+                              onTap: addExercises,
+                              borderRadius: BorderRadius.circular(999),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    HugeIcon(
+                                      icon: HugeIcons.strokeRoundedAdd01,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'Añadir',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (exercises.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 30),
+                          child: Center(
+                            child: Text(
+                              'Añade ejercicios a tu rutina',
+                              style: TextStyle(color: p.muted),
+                            ),
+                          ),
+                        ),
+                      ReorderableListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        buildDefaultDragHandles: false,
+                        itemCount: exercises.length,
+                        onReorderItem: (oldIndex, newIndex) => setState(() {
+                          final item = exercises.removeAt(oldIndex);
+                          exercises.insert(newIndex, item);
+                        }),
+                        itemBuilder: (context, index) {
+                          final item = exercises[index];
+                          return Padding(
+                            key: ValueKey(item.exercise.id),
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: RoutineExerciseTile(
+                                    item: item,
+                                    onTap: () async {
+                                      final result =
+                                          await showExerciseConfiguration(
+                                            context,
+                                            item,
+                                          );
+                                      if (result != null && mounted)
+                                        setState(
+                                          () => exercises[index] = result,
+                                        );
+                                    },
+                                    onDelete: () => setState(
+                                      () => exercises.removeAt(index),
+                                    ),
+                                  ),
+                                ),
+                                ReorderableDragStartListener(
+                                  index: index,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: HugeIcon(
+                                      icon: HugeIcons
+                                          .strokeRoundedDragDropVertical,
+                                      size: 20,
+                                      color: p.secondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      Text(
+                        'Toca un ejercicio para configurar metas · Mantén pulsado para ordenar',
+                        style: TextStyle(fontSize: 14, color: p.muted),
+                      ),
+                      if (error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            error!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: save,
+                      child: const Text('Guardar Rutina'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        Text('Toca un ejercicio para configurar metas · Mantén pulsado para ordenar', style: TextStyle(fontSize: 14, color: p.muted)),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.red))),
-      ])),
-      Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: save, child: const Text('Guardar Rutina')))),
-    ])))));
+      ),
+    );
   }
 }

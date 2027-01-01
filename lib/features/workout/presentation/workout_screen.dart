@@ -522,7 +522,11 @@ class _LoadVisualizer extends StatelessWidget {
     final equipment = controller.current.exercise.equipment;
     return Column(
       children: [
-        GainsLoadGraphic(equipment: equipment, weight: weight, isPersonalRecord: isPr),
+        GainsLoadGraphic(
+          equipment: equipment,
+          weight: weight,
+          isPersonalRecord: isPr,
+        ),
         const SizedBox(height: 8),
         Row(
           children: [-5.0, -2.5, 2.5, 5.0]
@@ -1142,23 +1146,63 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                                 context: context,
                                 builder: (ctx) => Dialog(
                                   backgroundColor: p.card,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
                                   child: ConstrainedBox(
-                                    key: const ValueKey('workout-discard-dialog'),
-                                    constraints: const BoxConstraints(maxWidth: 340),
+                                    key: const ValueKey(
+                                      'workout-discard-dialog',
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 340,
+                                    ),
                                     child: Padding(
                                       padding: const EdgeInsets.all(24),
-                                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                        Text('¿Descartar entrenamiento?', style: Theme.of(context).textTheme.titleLarge),
-                                        const SizedBox(height: 8),
-                                        Text('Se perderá el progreso de esta sesión.', style: TextStyle(color: p.secondary, fontSize: 15)),
-                                        const SizedBox(height: 16),
-                                        Row(children: [
-                                          Expanded(child: _SmallButton(label: 'Cancelar', onTap: () => Navigator.pop(ctx, false))),
-                                          const SizedBox(width: 12),
-                                          Expanded(child: _SmallButton(label: 'Descartar', color: const Color(0xffdc2626), foreground: Colors.white, onTap: () => Navigator.pop(ctx, true))),
-                                        ]),
-                                      ]),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '¿Descartar entrenamiento?',
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.titleLarge,
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            'Se perderá el progreso de esta sesión.',
+                                            style: TextStyle(
+                                              color: p.secondary,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 16),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: _SmallButton(
+                                                  label: 'Cancelar',
+                                                  onTap: () =>
+                                                      Navigator.pop(ctx, false),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: _SmallButton(
+                                                  label: 'Descartar',
+                                                  color: const Color(
+                                                    0xffdc2626,
+                                                  ),
+                                                  foreground: Colors.white,
+                                                  onTap: () =>
+                                                      Navigator.pop(ctx, true),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
