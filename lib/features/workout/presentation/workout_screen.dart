@@ -1,13 +1,17 @@
-import 'dart:ui';
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../../design_system/load_graphic.dart';
+import '../data/workout_coachmark_provider.dart';
 import '../domain/workout_session.dart';
+import 'workout_coachmark_overlay.dart';
 
 /// A session is owned by the caller and remains alive when this screen is
 /// removed during minimization. The caller disposes it after save/discard.
@@ -19,24 +23,73 @@ class WorkoutScreen extends StatelessWidget {
     required this.onSave,
     required this.onDiscard,
     this.femaleAvatar = false,
+    this.showCoachmark,
   });
+
   final WorkoutSessionController controller;
   final VoidCallback onMinimize, onDiscard;
   final ValueChanged<WorkoutSummary> onSave;
   final bool femaleAvatar;
 
+  /// Si es `null` y existe un `ProviderScope` ancestro, el coachmark se muestra
+  /// automáticamente la primera vez que se abre una sesión activa (hasta que el
+  /// usuario lo descarta en `workoutCoachmarkSeenProvider`). Sin `ProviderScope`
+  /// permanece oculto salvo que se pase `showCoachmark: true`.
+  final bool? showCoachmark;
+
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
-    builder: (context, _) => controller.isFinished
-        ? _WorkoutSummaryScreen(
+  Widget build(BuildContext context) {
+    final hasProviderScope =
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+        null;
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        if (controller.isFinished) {
+          return _WorkoutSummaryScreen(
             summary: controller.summary,
             femaleAvatar: femaleAvatar,
             onSave: onSave,
             onDiscard: onDiscard,
-          )
-        : _WorkoutActiveScreen(controller: controller, onMinimize: onMinimize),
-  );
+          );
+        }
+        if (showCoachmark != null) {
+          return _WorkoutActiveScreen(
+            controller: controller,
+            onMinimize: onMinimize,
+            coachmarkEnabled: showCoachmark!,
+          );
+        }
+        if (hasProviderScope) {
+          return Consumer(
+            builder: (context, ref, _) {
+              final seen = ref.watch(workoutCoachmarkSeenProvider);
+              return _WorkoutActiveScreen(
+                controller: controller,
+                onMinimize: onMinimize,
+                coachmarkEnabled: !seen,
+                onDismissCoachmark: () =>
+                    ref.read(workoutCoachmarkSeenProvider.notifier).state =
+                        true,
+              );
+            },
+          );
+        }
+        return _WorkoutActiveScreen(
+          controller: controller,
+          onMinimize: onMinimize,
+          coachmarkEnabled: false,
+        );
+      },
+    );
+  }
+}
+
+Color _mutedTextColor(BuildContext context) {
+  final p = context.gains;
+  return Theme.of(context).brightness == Brightness.dark
+      ? p.secondary
+      : p.muted;
 }
 
 String _duration(Duration value) {
@@ -44,94 +97,161 @@ String _duration(Duration value) {
   return '${(total ~/ 60).toString().padLeft(2, '0')}:${(total % 60).toString().padLeft(2, '0')}';
 }
 
-class _WorkoutActiveScreen extends StatelessWidget {
+String _shortSpanishDate(DateTime date) {
+  const months = [
+    'ENE',
+    'FEB',
+    'MAR',
+    'ABR',
+    'MAY',
+    'JUN',
+    'JUL',
+    'AGO',
+    'SEP',
+    'OCT',
+    'NOV',
+    'DIC',
+  ];
+  return '${date.day} ${months[date.month - 1]}';
+}
+
+class _WorkoutActiveScreen extends StatefulWidget {
   const _WorkoutActiveScreen({
     required this.controller,
     required this.onMinimize,
+    required this.coachmarkEnabled,
+    this.onDismissCoachmark,
   });
+
   final WorkoutSessionController controller;
   final VoidCallback onMinimize;
+  final bool coachmarkEnabled;
+  final VoidCallback? onDismissCoachmark;
+
+  @override
+  State<_WorkoutActiveScreen> createState() => _WorkoutActiveScreenState();
+}
+
+class _WorkoutActiveScreenState extends State<_WorkoutActiveScreen>
+    with WidgetsBindingObserver {
+  final _stackKey = GlobalKey();
+  final _segmentedKey = GlobalKey();
+  Rect? _targetRect;
+  bool _localDismissed = false;
+  bool _measureScheduled = false;
+
+  bool get _shouldShowCoachmark =>
+      widget.coachmarkEnabled &&
+      !_localDismissed &&
+      !widget.controller.showLoad;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleTargetMeasurement();
+  }
+
+  @override
+  void didUpdateWidget(covariant _WorkoutActiveScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.coachmarkEnabled != oldWidget.coachmarkEnabled &&
+        widget.coachmarkEnabled) {
+      _localDismissed = false;
+    }
+    if (_shouldShowCoachmark) {
+      _scheduleTargetMeasurement();
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    if (_shouldShowCoachmark) {
+      _scheduleTargetMeasurement();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _scheduleTargetMeasurement() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      if (!mounted || !_shouldShowCoachmark) return;
+      _measureTarget();
+    });
+  }
+
+  void _measureTarget() {
+    final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final targetBox =
+        _segmentedKey.currentContext?.findRenderObject() as RenderBox?;
+    if (stackBox == null ||
+        targetBox == null ||
+        !stackBox.hasSize ||
+        !targetBox.hasSize) {
+      return;
+    }
+    final topLeft = stackBox.globalToLocal(
+      targetBox.localToGlobal(Offset.zero),
+    );
+    final nextRect = topLeft & targetBox.size;
+    final previous = _targetRect;
+    final changed =
+        previous == null ||
+        (previous.left - nextRect.left).abs() > 0.5 ||
+        (previous.top - nextRect.top).abs() > 0.5 ||
+        (previous.width - nextRect.width).abs() > 0.5 ||
+        (previous.height - nextRect.height).abs() > 0.5;
+    if (changed) {
+      setState(() => _targetRect = nextRect);
+    }
+  }
+
+  void _dismissCoachmark() {
+    if (!_localDismissed) {
+      setState(() => _localDismissed = true);
+    }
+    widget.onDismissCoachmark?.call();
+  }
+
+  void _handleSelectMode(bool load) {
+    final shouldDismiss = load && _shouldShowCoachmark;
+    widget.controller.setMode(load);
+    if (shouldDismiss) {
+      _dismissCoachmark();
+    }
+  }
 
   Future<void> _finish(BuildContext context) async {
-    final p = context.gains;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: p.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: ConstrainedBox(
-          key: const ValueKey('workout-finish-dialog'),
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0x1fdc2626),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedAlert02,
-                      color: Color(0xffdc2626),
-                      size: 24,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  '¿Terminar entrenamiento antes?',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Tu progreso registrado hasta ahora se guardará en el resumen de la sesión.',
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 20 / 15,
-                    color: p.secondary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SmallButton(
-                        label: 'Cancelar',
-                        onTap: () => Navigator.pop(dialogContext, false),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _SmallButton(
-                        label: 'Terminar',
-                        color: const Color(0xffdc2626),
-                        foreground: Colors.white,
-                        onTap: () => Navigator.pop(dialogContext, true),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final confirmed = await showGainsConfirmDialog(
+      context,
+      dialogKey: const ValueKey('workout-finish-dialog'),
+      title: '¿Terminar entrenamiento antes?',
+      message:
+          'Tu progreso registrado hasta ahora se guardará en el resumen de la sesión.',
+      confirmLabel: 'Terminar',
+      cancelLabel: 'Cancelar',
+      variant: GainsConfirmVariant.danger,
+      icon: HugeIcons.strokeRoundedAlert02,
     );
-    if (confirmed == true) controller.finish();
+    if (confirmed) widget.controller.finish();
   }
 
   Future<void> _openRest(
     BuildContext context, {
     bool startIfNeeded = false,
   }) async {
-    if (startIfNeeded && !controller.hasRest) controller.startRest();
-    if (!controller.hasRest || !context.mounted) return;
+    if (startIfNeeded && !widget.controller.hasRest) {
+      widget.controller.startRest();
+    }
+    if (!widget.controller.hasRest || !context.mounted) return;
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -144,7 +264,7 @@ class _WorkoutActiveScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: _RestOverlay(
-              controller: controller,
+              controller: widget.controller,
               onClose: () => Navigator.pop(dialogContext),
             ),
           ),
@@ -156,146 +276,216 @@ class _WorkoutActiveScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final muted = _mutedTextColor(context);
+    final controller = widget.controller;
     final current = controller.current;
     final next = controller.exerciseIndex + 1 < controller.progress.length
         ? controller.progress[controller.exerciseIndex + 1].exercise.name
         : null;
+
+    if (_shouldShowCoachmark) {
+      _scheduleTargetMeasurement();
+    }
+
     return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 393),
-          child: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _IconButton(
-                            label: 'Minimizar entrenamiento',
-                            icon: HugeIcons.strokeRoundedArrowDown01,
-                            onTap: onMinimize,
-                          ),
-                          Expanded(
-                            child: Column(
+      body: LayoutBuilder(
+        builder: (context, _) {
+          if (_shouldShowCoachmark) {
+            _scheduleTargetMeasurement();
+          }
+          return Stack(
+            key: _stackKey,
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 393),
+                  child: SafeArea(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: NotificationListener<ScrollNotification>(
+                            onNotification: (_) {
+                              if (_shouldShowCoachmark) {
+                                _scheduleTargetMeasurement();
+                              }
+                              return false;
+                            },
+                            child: ListView(
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                20,
+                                20,
+                                12,
+                              ),
                               children: [
-                                Text(
-                                  'TIEMPO TRANSCURRIDO',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: p.muted,
-                                  ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    _IconButton(
+                                      label: 'Minimizar entrenamiento',
+                                      icon: HugeIcons.strokeRoundedArrowDown01,
+                                      onTap: widget.onMinimize,
+                                    ),
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Text(
+                                              'TIEMPO TRANSCURRIDO',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                height: 18 / 13,
+                                                color: muted,
+                                              ),
+                                            ),
+                                            Text(
+                                              _duration(controller.elapsed),
+                                              style: TextStyle(
+                                                fontFamily: 'Space Mono',
+                                                fontSize: 22,
+                                                height: 28 / 22,
+                                                fontWeight: FontWeight.bold,
+                                                color: p.text,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    _IconButton(
+                                      label: 'Terminar entrenamiento',
+                                      icon: HugeIcons.strokeRoundedStop,
+                                      background: const Color(0xffdc2626),
+                                      foreground: Colors.white,
+                                      onTap: () => _finish(context),
+                                    ),
+                                  ],
                                 ),
+                                const SizedBox(height: 18),
                                 Text(
-                                  _duration(controller.elapsed),
+                                  'EJERCICIO ${controller.exerciseIndex + 1} DE ${controller.progress.length}',
+                                  textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontFamily: 'Space Mono',
-                                    fontSize: 22,
-                                    height: 28 / 22,
                                     fontWeight: FontWeight.bold,
-                                    color: p.text,
+                                    fontSize: 12,
+                                    height: 14 / 12,
+                                    color: muted,
                                   ),
+                                ),
+                                const SizedBox(height: 18),
+                                _ExercisePanel(
+                                  controller: controller,
+                                  segmentedKey: _segmentedKey,
+                                  onSelectMode: _handleSelectMode,
+                                  onRest: () =>
+                                      _openRest(context, startIfNeeded: true),
+                                ),
+                                const SizedBox(height: 20),
+                                _SetsPanel(
+                                  controller: controller,
+                                  onComplete: (index) {
+                                    final wasCompleted =
+                                        current.sets[index].completed;
+                                    final changed = controller.toggleSet(index);
+                                    if (!changed) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Ingresa un peso válido y al menos una repetición.',
+                                          ),
+                                        ),
+                                      );
+                                    } else if (!wasCompleted) {
+                                      _openRest(context);
+                                    }
+                                  },
                                 ),
                               ],
                             ),
                           ),
-                          _IconButton(
-                            label: 'Terminar entrenamiento',
-                            icon: HugeIcons.strokeRoundedStop,
-                            background: const Color(0xffdc2626),
-                            foreground: Colors.white,
-                            onTap: () => _finish(context),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'EJERCICIO ${controller.exerciseIndex + 1} DE ${controller.progress.length}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Space Mono',
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                          color: p.muted,
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      _ExercisePanel(
-                        controller: controller,
-                        onRest: () => _openRest(context, startIfNeeded: true),
-                      ),
-                      const SizedBox(height: 20),
-                      _SetsPanel(
-                        controller: controller,
-                        onComplete: (index) {
-                          final wasCompleted = current.sets[index].completed;
-                          final changed = controller.toggleSet(index);
-                          if (!changed) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Ingresa un peso válido y al menos una repetición.',
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+                          child: Row(
+                            children: [
+                              _IconButton(
+                                label: 'Ejercicio anterior',
+                                icon: HugeIcons.strokeRoundedArrowLeft01,
+                                size: 52,
+                                radius: 16,
+                                background: p.card,
+                                onTap: controller.exerciseIndex > 0
+                                    ? () => controller.selectExercise(
+                                        controller.exerciseIndex - 1,
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _SmallButton(
+                                  label: next == null
+                                      ? 'Finalizar entrenamiento'
+                                      : 'Siguiente: $next',
+                                  icon: HugeIcons.strokeRoundedArrowRight01,
+                                  height: 52,
+                                  radius: 16,
+                                  spread: true,
+                                  onTap: next == null
+                                      ? () => _finish(context)
+                                      : () => controller.selectExercise(
+                                          controller.exerciseIndex + 1,
+                                        ),
                                 ),
                               ),
-                            );
-                          } else if (!wasCompleted) {
-                            _openRest(context);
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _IconButton(
-                        label: 'Ejercicio anterior',
-                        icon: HugeIcons.strokeRoundedArrowLeft01,
-                        size: 52,
-                        onTap: controller.exerciseIndex > 0
-                            ? () => controller.selectExercise(
-                                controller.exerciseIndex - 1,
-                              )
-                            : null,
-                      ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: _SmallButton(
-                          label: next == null
-                              ? 'Finalizar entrenamiento'
-                              : 'Siguiente: $next',
-                          icon: HugeIcons.strokeRoundedArrowRight01,
-                          onTap: next == null
-                              ? () => _finish(context)
-                              : () => controller.selectExercise(
-                                  controller.exerciseIndex + 1,
-                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
+              ),
+              if (_shouldShowCoachmark &&
+                  _targetRect != null &&
+                  _targetRect!.bottom > 0 &&
+                  _targetRect!.top < MediaQuery.sizeOf(context).height)
+                Positioned.fill(
+                  child: WorkoutCoachmarkOverlay(
+                    targetRect: _targetRect!,
+                    onSkip: _dismissCoachmark,
+                    onNext: () => _handleSelectMode(true),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
 class _ExercisePanel extends StatelessWidget {
-  const _ExercisePanel({required this.controller, required this.onRest});
+  const _ExercisePanel({
+    required this.controller,
+    required this.segmentedKey,
+    required this.onSelectMode,
+    required this.onRest,
+  });
+
   final WorkoutSessionController controller;
+  final GlobalKey segmentedKey;
+  final ValueChanged<bool> onSelectMode;
   final VoidCallback onRest;
+
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
@@ -351,31 +541,39 @@ class _ExercisePanel extends StatelessWidget {
                   ),
                 ),
               ),
-              if (record != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.gold.withValues(alpha: .12),
-                    border: Border.all(color: p.gold),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'PR ${record.toStringAsFixed(1)} kg',
-                    style: TextStyle(
-                      fontFamily: 'Space Mono',
-                      color: p.gold,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+              if (record != null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.gold.withValues(alpha: .14),
+                      border: Border.all(color: p.gold),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'PR ${record.toStringAsFixed(1)} kg',
+                        style: TextStyle(
+                          fontFamily: 'Space Mono',
+                          color: p.gold,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
           Container(
+            key: segmentedKey,
             height: 38,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
@@ -388,12 +586,12 @@ class _ExercisePanel extends StatelessWidget {
                 _Segment(
                   label: 'Técnica',
                   selected: !controller.showLoad,
-                  onTap: () => controller.setMode(false),
+                  onTap: () => onSelectMode(false),
                 ),
                 _Segment(
                   label: 'Carga',
                   selected: controller.showLoad,
-                  onTap: () => controller.setMode(true),
+                  onTap: () => onSelectMode(true),
                 ),
               ],
             ),
@@ -412,21 +610,47 @@ class _ExercisePanel extends StatelessWidget {
                     key: const ValueKey('technique'),
                     width: double.infinity,
                     height: 148,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: exercise.imageAsset != null
+                          ? Colors.white
+                          : p.elevated,
                       border: Border.all(color: p.border),
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: exercise.imageAsset == null
-                        ? Center(
-                            child: Text(
-                              'Material visual pendiente para ${exercise.name}',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: p.secondary,
-                                fontSize: 14,
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: p.card,
+                                  border: Border.all(color: p.border),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Center(
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedWeight,
+                                    color: p.primary,
+                                    size: 22,
+                                  ),
+                                ),
                               ),
-                            ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Material visual pendiente para ${exercise.name}',
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: p.secondary,
+                                  fontSize: 13,
+                                  height: 18 / 13,
+                                ),
+                              ),
+                            ],
                           )
                         : Center(
                             child: Image.asset(
@@ -439,7 +663,12 @@ class _ExercisePanel extends StatelessWidget {
                   ),
           ),
           const SizedBox(height: 12),
-          Text(exercise.name, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            exercise.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 4),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -451,6 +680,8 @@ class _ExercisePanel extends StatelessWidget {
               exercise.muscle.toUpperCase(),
               style: TextStyle(
                 fontSize: 12,
+                height: 14 / 12,
+                letterSpacing: .6,
                 fontWeight: FontWeight.w600,
                 color: p.secondary,
               ),
@@ -472,38 +703,45 @@ class _Segment extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        height: double.infinity,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? context.gains.card : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .04),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : [],
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? context.gains.text : context.gains.secondary,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .6,
+  Widget build(BuildContext context) {
+    final p = context.gains;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          height: double.infinity,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? p.card : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: isDark
+                          ? Colors.black.withValues(alpha: .28)
+                          : const Color(0x0F0F172A),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? p.text : p.secondary,
+              fontSize: 12,
+              height: 14 / 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: .6,
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _LoadVisualizer extends StatelessWidget {
@@ -520,6 +758,7 @@ class _LoadVisualizer extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.gains;
     final equipment = controller.current.exercise.equipment;
+    const amounts = [-5.0, -2.5, 2.5, 5.0];
     return Column(
       children: [
         GainsLoadGraphic(
@@ -529,40 +768,41 @@ class _LoadVisualizer extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Row(
-          children: [-5.0, -2.5, 2.5, 5.0]
-              .map(
-                (amount) => Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: InkWell(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        controller.adjustWeight(amount);
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        height: 38,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: amount > 0 ? p.elevated : p.card,
-                          border: Border.all(color: p.border),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '${amount > 0 ? '+' : ''}${amount % 1 == 0 ? amount.toInt() : amount}',
-                          style: TextStyle(
-                            fontFamily: 'Space Mono',
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                            color: p.text,
-                          ),
+          children: [
+            for (var i = 0; i < amounts.length; i++)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: i == amounts.length - 1 ? 0 : 8,
+                  ),
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      controller.adjustWeight(amounts[i]);
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: amounts[i] > 0 ? p.elevated : p.card,
+                        border: Border.all(color: p.border),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${amounts[i] > 0 ? '+' : ''}${amounts[i] % 1 == 0 ? amounts[i].toInt() : amounts[i]}',
+                        style: TextStyle(
+                          fontFamily: 'Space Mono',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          color: p.text,
                         ),
                       ),
                     ),
                   ),
                 ),
-              )
-              .toList(),
+              ),
+          ],
         ),
       ],
     );
@@ -570,26 +810,32 @@ class _LoadVisualizer extends StatelessWidget {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.child});
+  const _Card({required this.child, this.padding = const EdgeInsets.all(16)});
   final Widget child;
+  final EdgeInsetsGeometry padding;
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: context.gains.card,
-      border: Border.all(color: context.gains.border),
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: .04),
-          offset: const Offset(0, 4),
-          blurRadius: 16,
-        ),
-      ],
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: context.gains.card,
+        border: Border.all(color: context.gains.border),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x0F0F172A),
+                  offset: Offset(0, 4),
+                  blurRadius: 16,
+                ),
+              ],
+      ),
+      child: child,
+    );
+  }
 }
 
 class _IconButton extends StatelessWidget {
@@ -598,6 +844,7 @@ class _IconButton extends StatelessWidget {
     required this.icon,
     this.onTap,
     this.size = 40,
+    this.radius = 12,
     this.background,
     this.foreground,
   });
@@ -605,40 +852,47 @@ class _IconButton extends StatelessWidget {
   final List<List<dynamic>> icon;
   final VoidCallback? onTap;
   final double size;
+  final double radius;
   final Color? background, foreground;
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: label,
-    child: Semantics(
-      button: true,
-      label: label,
-      enabled: onTap != null,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: background ?? context.gains.elevated,
-            border: Border.all(
-              color: background == null
-                  ? context.gains.border
-                  : Colors.transparent,
-            ),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Center(
-            child: HugeIcon(
-              icon: icon,
-              color: foreground ?? context.gains.secondary,
-              size: 20,
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        enabled: enabled,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.45,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(radius),
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: background ?? context.gains.elevated,
+                border: Border.all(
+                  color: background == null || background == context.gains.card
+                      ? context.gains.border
+                      : Colors.transparent,
+                ),
+                borderRadius: BorderRadius.circular(radius),
+              ),
+              child: Center(
+                child: HugeIcon(
+                  icon: icon,
+                  color: foreground ?? context.gains.secondary,
+                  size: 20,
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _SmallButton extends StatelessWidget {
@@ -646,56 +900,72 @@ class _SmallButton extends StatelessWidget {
     required this.label,
     this.onTap,
     this.icon,
+    this.leadingIcon,
     this.color,
     this.foreground,
+    this.height = 48,
+    this.radius = 12,
+    this.spread = false,
   });
   final String label;
   final VoidCallback? onTap;
   final List<List<dynamic>>? icon;
+  final List<List<dynamic>>? leadingIcon;
   final Color? color, foreground;
+  final double height;
+  final double radius;
+  final bool spread;
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    child: Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: color ?? context.gains.elevated,
-        border: Border.all(
-          color: color == null ? context.gains.border : Colors.transparent,
+  Widget build(BuildContext context) {
+    final p = context.gains;
+    final hasBorder = color == null || color == p.card || color == p.elevated;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(radius),
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: color ?? p.elevated,
+          border: Border.all(color: hasBorder ? p.border : Colors.transparent),
+          borderRadius: BorderRadius.circular(radius),
         ),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: foreground ?? context.gains.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+        child: Row(
+          mainAxisSize: spread ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: spread
+              ? MainAxisAlignment.spaceBetween
+              : MainAxisAlignment.center,
+          children: [
+            if (leadingIcon != null) ...[
+              HugeIcon(
+                icon: leadingIcon!,
+                color: foreground ?? p.text,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: spread ? TextAlign.left : TextAlign.center,
+                style: TextStyle(
+                  color: foreground ?? p.text,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          if (icon != null) ...[
-            const SizedBox(width: 4),
-            HugeIcon(
-              icon: icon!,
-              color: foreground ?? context.gains.secondary,
-              size: 20,
-            ),
+            if (icon != null) ...[
+              const SizedBox(width: 6),
+              HugeIcon(icon: icon!, color: foreground ?? p.secondary, size: 20),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _SetsPanel extends StatelessWidget {
@@ -705,16 +975,17 @@ class _SetsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final muted = _mutedTextColor(context);
     return _Card(
       child: Column(
         children: [
-          Row(
+          const Row(
             children: [
               _Header('SERIE', flex: 1),
               _Header('PREVIO', flex: 2),
               _Header('KG', flex: 2),
               _Header('REPS', flex: 2),
-              const SizedBox(width: 40),
+              SizedBox(width: 40),
             ],
           ),
           const SizedBox(height: 12),
@@ -745,7 +1016,7 @@ class _SetsPanel extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: p.muted,
+                        color: muted,
                         fontSize: 12,
                         decoration: controller.current.sets[i].completed
                             ? TextDecoration.lineThrough
@@ -757,15 +1028,22 @@ class _SetsPanel extends StatelessWidget {
                     flex: 2,
                     child: Padding(
                       padding: const EdgeInsets.only(left: 4),
-                      child: _SetInput(
-                        key: ValueKey(
-                          'weight-${controller.exerciseIndex}-$i-${controller.current.sets[i].revision}',
+                      child: AnimatedOpacity(
+                        opacity: controller.current.sets[i].completed
+                            ? 0.55
+                            : 1,
+                        duration: const Duration(milliseconds: 180),
+                        child: _SetInput(
+                          key: ValueKey(
+                            'weight-${controller.exerciseIndex}-$i-${controller.current.sets[i].revision}',
+                          ),
+                          value: controller.current.sets[i].weight
+                              .toStringAsFixed(1),
+                          label: 'Peso serie ${i + 1}',
+                          isValid: controller.current.sets[i].weightValid,
+                          onChanged: (value) =>
+                              controller.editWeightInput(i, value),
                         ),
-                        value: controller.current.sets[i].weight
-                            .toStringAsFixed(1),
-                        label: 'Peso serie ${i + 1}',
-                        onChanged: (value) =>
-                            controller.editWeightInput(i, value),
                       ),
                     ),
                   ),
@@ -773,12 +1051,19 @@ class _SetsPanel extends StatelessWidget {
                     flex: 2,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 5),
-                      child: _SetInput(
-                        key: ValueKey('reps-${controller.exerciseIndex}-$i'),
-                        value: '${controller.current.sets[i].reps}',
-                        label: 'Repeticiones serie ${i + 1}',
-                        onChanged: (value) =>
-                            controller.editRepsInput(i, value),
+                      child: AnimatedOpacity(
+                        opacity: controller.current.sets[i].completed
+                            ? 0.55
+                            : 1,
+                        duration: const Duration(milliseconds: 180),
+                        child: _SetInput(
+                          key: ValueKey('reps-${controller.exerciseIndex}-$i'),
+                          value: '${controller.current.sets[i].reps}',
+                          label: 'Repeticiones serie ${i + 1}',
+                          isValid: controller.current.sets[i].repsValid,
+                          onChanged: (value) =>
+                              controller.editRepsInput(i, value),
+                        ),
                       ),
                     ),
                   ),
@@ -808,7 +1093,7 @@ class _SetsPanel extends StatelessWidget {
                             icon: HugeIcons.strokeRoundedCheck,
                             color: controller.current.sets[i].completed
                                 ? Colors.white
-                                : p.muted,
+                                : muted,
                             size: 20,
                           ),
                         ),
@@ -818,25 +1103,79 @@ class _SetsPanel extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: controller.addSet,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: p.secondary,
-                side: BorderSide(color: p.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: const Text('+ Añadir Serie'),
-            ),
-          ),
+          const SizedBox(height: 6),
+          _DashedAddSetButton(onTap: controller.addSet),
         ],
       ),
     );
   }
+}
+
+class _DashedAddSetButton extends StatelessWidget {
+  const _DashedAddSetButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.gains;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: CustomPaint(
+          painter: _DashedBorderPainter(color: p.border, radius: 8),
+          child: SizedBox(
+            width: double.infinity,
+            height: 40,
+            child: Center(
+              child: Text(
+                '+ Añadir Serie',
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 18 / 14,
+                  color: p.secondary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect.deflate(0.5));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    const dash = 5.0;
+    const gap = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final next = math.min(distance + dash, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }
 
 class _Header extends StatelessWidget {
@@ -865,42 +1204,60 @@ class _SetInput extends StatelessWidget {
     required this.value,
     required this.label,
     required this.onChanged,
+    this.isValid = true,
   });
   final String value, label;
   final ValueChanged<String> onChanged;
+  final bool isValid;
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    return SizedBox(
-      height: 40,
-      child: TextFormField(
-        initialValue: value,
-        onChanged: onChanged,
-        textAlign: TextAlign.center,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-        ],
-        style: TextStyle(
-          fontFamily: 'Space Mono',
-          color: p.text,
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-        ),
-        decoration: InputDecoration(
-          labelText: null,
-          hintText: label,
-          hintStyle: const TextStyle(fontSize: 10),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 3),
-          filled: true,
-          fillColor: p.input,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: p.border),
+    final borderColor = isValid ? p.border : const Color(0xffdc2626);
+    return Semantics(
+      label: label,
+      textField: true,
+      child: SizedBox(
+        height: 40,
+        child: TextFormField(
+          initialValue: value,
+          onChanged: onChanged,
+          textAlign: TextAlign.center,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+          ],
+          style: TextStyle(
+            fontFamily: 'Space Mono',
+            color: p.text,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
           ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: p.border),
+          decoration: InputDecoration(
+            labelText: null,
+            hintText: '0',
+            hintStyle: TextStyle(
+              fontFamily: 'Space Mono',
+              fontSize: 13,
+              color: _mutedTextColor(context),
+            ),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 3),
+            filled: true,
+            fillColor: p.input,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: borderColor),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: borderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(
+                color: isValid ? p.primary : const Color(0xffdc2626),
+                width: 1.5,
+              ),
+            ),
           ),
         ),
       ),
@@ -940,6 +1297,7 @@ class _RestOverlayState extends State<_RestOverlay> {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final muted = _mutedTextColor(context);
     final completed = widget.controller.current.sets
         .where((s) => s.completed)
         .length;
@@ -955,10 +1313,11 @@ class _RestOverlayState extends State<_RestOverlay> {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: p.card,
+            border: Border.all(color: p.border),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: .2),
+                color: Colors.black.withValues(alpha: .22),
                 blurRadius: 32,
                 offset: const Offset(0, 16),
               ),
@@ -1024,7 +1383,7 @@ class _RestOverlayState extends State<_RestOverlay> {
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 12,
-                          color: p.muted,
+                          color: muted,
                         ),
                       ),
                     ],
@@ -1115,8 +1474,11 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final muted = _mutedTextColor(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final summary = widget.summary;
     final done = summary.exercises.where((e) => e.completedSets > 0).toList();
+    final completedAt = summary.completedAt;
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
@@ -1133,111 +1495,93 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                           Expanded(
                             child: Text(
                               '¡Entreno Finalizado!',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                           ),
+                          const SizedBox(width: 12),
                           _IconButton(
                             label: 'Descartar entrenamiento',
                             icon: HugeIcons.strokeRoundedDelete01,
                             foreground: const Color(0xffdc2626),
                             background: const Color(0x1fdc2626),
                             onTap: () async {
-                              final discard = await showDialog<bool>(
-                                context: context,
-                                builder: (ctx) => Dialog(
-                                  backgroundColor: p.card,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
-                                  ),
-                                  child: ConstrainedBox(
-                                    key: const ValueKey(
-                                      'workout-discard-dialog',
-                                    ),
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 340,
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(24),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '¿Descartar entrenamiento?',
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.titleLarge,
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            'Se perderá el progreso de esta sesión.',
-                                            style: TextStyle(
-                                              color: p.secondary,
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 16),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: _SmallButton(
-                                                  label: 'Cancelar',
-                                                  onTap: () =>
-                                                      Navigator.pop(ctx, false),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: _SmallButton(
-                                                  label: 'Descartar',
-                                                  color: const Color(
-                                                    0xffdc2626,
-                                                  ),
-                                                  foreground: Colors.white,
-                                                  onTap: () =>
-                                                      Navigator.pop(ctx, true),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
+                              final discard = await showGainsConfirmDialog(
+                                context,
+                                dialogKey: const ValueKey(
+                                  'workout-discard-dialog',
                                 ),
+                                title: '¿Descartar entrenamiento?',
+                                message:
+                                    'Se perderá el progreso de esta sesión.',
+                                confirmLabel: 'Descartar',
+                                cancelLabel: 'Cancelar',
+                                variant: GainsConfirmVariant.danger,
+                                icon: HugeIcons.strokeRoundedDelete01,
                               );
-                              if (discard == true) widget.onDiscard();
+                              if (discard) widget.onDiscard();
                             },
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
                       _Card(
                         child: Column(
                           children: [
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.gold.withValues(alpha: .12),
-                                  border: Border.all(color: p.gold),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  'ENTRENAMIENTO COMPLETADO',
-                                  style: TextStyle(
-                                    color: p.gold,
-                                    fontSize: 10,
-                                    fontFamily: 'Space Mono',
-                                    fontWeight: FontWeight.bold,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: p.gold.withValues(alpha: .12),
+                                      border: Border.all(color: p.gold),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        HugeIcon(
+                                          icon: HugeIcons.strokeRoundedFire02,
+                                          size: 13,
+                                          color: p.gold,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            'ENTRENAMIENTO COMPLETADO',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: p.gold,
+                                              fontSize: 10,
+                                              fontFamily: 'Space Mono',
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
+                                if (completedAt != null) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '${_shortSpanishDate(completedAt)} · GAINS',
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 10,
+                                      fontFamily: 'Space Mono',
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                             SizedBox(
                               height: 180,
@@ -1287,6 +1631,8 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                             ),
                             Text(
                               summary.routineName.toUpperCase(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontFamily: 'Space Mono',
                                 fontWeight: FontWeight.bold,
@@ -1298,6 +1644,7 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                             ),
                             const SizedBox(height: 4),
                             FittedBox(
+                              fit: BoxFit.scaleDown,
                               child: Text(
                                 '$volume kg',
                                 style: TextStyle(
@@ -1308,27 +1655,30 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 12),
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                _SummaryMetric(
-                                  value: '${summary.duration.inMinutes} min',
-                                  label: 'DURACIÓN',
+                                Expanded(
+                                  child: _SummaryMetric(
+                                    value: '${summary.duration.inMinutes} min',
+                                    label: 'DURACIÓN',
+                                  ),
                                 ),
-                                const SizedBox(width: 16),
-                                _SummaryMetric(
-                                  value: '${summary.completedSets}',
-                                  label: 'SERIES',
+                                Expanded(
+                                  child: _SummaryMetric(
+                                    value: '${summary.completedSets}',
+                                    label: 'SERIES',
+                                  ),
                                 ),
-                                const SizedBox(width: 16),
-                                _SummaryMetric(
-                                  value: '${done.length}',
-                                  label: 'EJERCICIOS',
+                                Expanded(
+                                  child: _SummaryMetric(
+                                    value: '${done.length}',
+                                    label: 'EJERCICIOS',
+                                  ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 4),
                           ],
                         ),
                       ),
@@ -1336,6 +1686,12 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                       _Card(
                         child: Row(
                           children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedFire02,
+                              color: p.gold,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Racha',
@@ -1359,18 +1715,30 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                       if (summary.personalRecord != null) ...[
                         const SizedBox(height: 12),
                         Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: p.gold.withValues(alpha: .09),
+                            color: isDark
+                                ? p.gold.withValues(alpha: .11)
+                                : p.card,
                             border: Border.all(color: p.gold),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Row(
                             children: [
-                              HugeIcon(
-                                icon: HugeIcons.strokeRoundedAward01,
-                                color: p.gold,
-                                size: 24,
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: p.gold.withValues(alpha: .16),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Center(
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedAward01,
+                                    color: p.gold,
+                                    size: 22,
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -1382,9 +1750,11 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                                       style: TextStyle(
                                         color: p.gold,
                                         fontSize: 10,
+                                        letterSpacing: .4,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
+                                    const SizedBox(height: 2),
                                     Text(
                                       summary.personalRecordExerciseName ?? '',
                                       style: TextStyle(
@@ -1398,10 +1768,12 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 '${summary.personalRecord!.toStringAsFixed(1)} kg',
                                 style: TextStyle(
                                   fontFamily: 'Space Mono',
+                                  fontSize: 15,
                                   fontWeight: FontWeight.bold,
                                   color: p.text,
                                 ),
@@ -1412,56 +1784,81 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                       ],
                       const SizedBox(height: 12),
                       _Card(
+                        padding: EdgeInsets.zero,
                         child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
                           onTap: () => setState(() => expanded = !expanded),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${done.length} ${done.length == 1 ? 'ejercicio completado' : 'ejercicios completados'}',
-                                      style: TextStyle(
-                                        color: p.text,
-                                        fontWeight: FontWeight.w600,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${done.length} ${done.length == 1 ? 'ejercicio completado' : 'ejercicios completados'}',
+                                        style: TextStyle(
+                                          color: p.text,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  HugeIcon(
-                                    icon: expanded
-                                        ? HugeIcons.strokeRoundedArrowUp01
-                                        : HugeIcons.strokeRoundedArrowDown01,
-                                    size: 20,
-                                    color: p.secondary,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                done.isEmpty
-                                    ? 'Aún no hay series registradas.'
-                                    : done.map((e) => e.name).join(' · '),
-                                style: TextStyle(
-                                  color: p.secondary,
-                                  fontSize: 12,
+                                    HugeIcon(
+                                      icon: expanded
+                                          ? HugeIcons.strokeRoundedArrowUp01
+                                          : HugeIcons.strokeRoundedArrowDown01,
+                                      size: 20,
+                                      color: p.secondary,
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              if (expanded) ...[
-                                const SizedBox(height: 8),
-                                for (final entry in done)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Text(
-                                      '${entry.name} · ${entry.completedSets} ${entry.completedSets == 1 ? 'serie' : 'series'}',
-                                      style: TextStyle(
-                                        color: p.secondary,
-                                        fontSize: 13,
+                                const SizedBox(height: 4),
+                                Text(
+                                  done.isEmpty
+                                      ? 'Aún no hay series registradas.'
+                                      : done.map((e) => e.name).join(' · '),
+                                  maxLines: expanded ? 4 : 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: p.secondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                if (expanded) ...[
+                                  const SizedBox(height: 10),
+                                  for (final entry in done)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              entry.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: p.text,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            '${entry.completedSets} ${entry.completedSets == 1 ? 'serie' : 'series'}',
+                                            style: TextStyle(
+                                              fontFamily: 'Space Mono',
+                                              color: p.secondary,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -1469,11 +1866,16 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                   child: Row(
                     children: [
                       _SmallButton(
                         label: 'Compartir',
+                        leadingIcon: HugeIcons.strokeRoundedShare08,
+                        color: p.card,
+                        foreground: p.text,
+                        height: 52,
+                        radius: 14,
                         onTap: () async {
                           await Clipboard.setData(
                             ClipboardData(
@@ -1498,6 +1900,8 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                           label: 'Guardar en Historial',
                           color: p.primary,
                           foreground: Colors.white,
+                          height: 52,
+                          radius: 14,
                           onTap: () => widget.onSave(summary),
                         ),
                       ),
@@ -1519,16 +1923,29 @@ class _SummaryMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Text(
-        value,
-        style: TextStyle(
-          fontFamily: 'Space Mono',
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: context.gains.text,
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          value,
+          style: TextStyle(
+            fontFamily: 'Space Mono',
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: context.gains.text,
+          ),
         ),
       ),
-      Text(label, style: TextStyle(fontSize: 10, color: context.gains.muted)),
+      const SizedBox(height: 2),
+      Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 10,
+          letterSpacing: .4,
+          color: _mutedTextColor(context),
+        ),
+      ),
     ],
   );
 }
