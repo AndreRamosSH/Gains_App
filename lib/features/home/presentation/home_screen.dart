@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../design_system/gains_theme.dart';
+import '../../history/data/history_store.dart';
+import '../../profile/domain/user_profile.dart';
 import '../../routines/domain/routine_models.dart';
 import '../../routines/presentation/routine_widgets.dart';
 
@@ -22,6 +24,10 @@ class HomeScreen extends StatelessWidget {
     this.routines,
     this.onOpenRoutine,
     this.onStartRoutine,
+    this.weightUnit = WeightUnit.kg,
+    this.weeklyAttendance,
+    this.latestRecord,
+    this.isDataEmpty = false,
   });
   final HomePreview preview;
   final String name;
@@ -31,11 +37,30 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback? onCreateRoutine, onOpenProfile;
   final List<Routine>? routines;
   final ValueChanged<Routine>? onOpenRoutine, onStartRoutine;
+  final WeightUnit weightUnit;
+  final int? weeklyAttendance;
+  final PersonalRecordEntry? latestRecord;
+  final bool isDataEmpty;
 
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
     final empty = preview == HomePreview.empty;
+    final showEmptyStats = empty || isDataEmpty;
+    final attendance = showEmptyStats ? 0 : (weeklyAttendance ?? 3);
+    final hasRecord = !showEmptyStats && latestRecord != null;
+    final currentWeightLabel = formatWeight(
+      currentWeight,
+      weightUnit,
+      decimals: 1,
+      trimTrailingZero: false,
+    );
+    final targetWeightLabel = formatWeight(
+      targetWeight,
+      weightUnit,
+      decimals: 1,
+      trimTrailingZero: false,
+    );
     final top = math.max(24.0, 48 - MediaQuery.viewPaddingOf(context).top);
     return ListView(
       padding: EdgeInsets.fromLTRB(20, top, 20, 16),
@@ -115,8 +140,8 @@ class HomeScreen extends StatelessWidget {
                   child: _StatCard(
                     icon: HugeIcons.strokeRoundedWeightScale,
                     label: 'Peso Actual',
-                    value: '${currentWeight.toStringAsFixed(1)} kg',
-                    detail: 'Meta: ${targetWeight.toStringAsFixed(1)} kg',
+                    value: currentWeightLabel,
+                    detail: 'Meta: $targetWeightLabel',
                   ),
                 ),
                 SizedBox(
@@ -124,7 +149,7 @@ class HomeScreen extends StatelessWidget {
                   child: _StatCard(
                     icon: HugeIcons.strokeRoundedTarget02,
                     label: 'Peso Objetivo',
-                    value: '${targetWeight.toStringAsFixed(1)} kg',
+                    value: targetWeightLabel,
                     detail: 'En Proceso',
                   ),
                 ),
@@ -133,22 +158,31 @@ class HomeScreen extends StatelessWidget {
                   child: _StatCard(
                     icon: HugeIcons.strokeRoundedCalendar04,
                     label: 'Asistencia',
-                    value: '${empty ? 0 : 3}/$trainingDays',
-                    detail: empty
-                        ? 'Meta: $trainingDays días'
-                        : '$trainingDays Días',
+                    value: '$attendance/$trainingDays',
+                    detail: showEmptyStats
+                        ? 'Meta: $trainingDays ${trainingDays == 1 ? 'día' : 'días'}'
+                        : '$trainingDays ${trainingDays == 1 ? 'Día' : 'Días'}',
                   ),
                 ),
                 SizedBox(
                   width: width,
                   child: _StatCard(
-                    icon: empty
-                        ? HugeIcons.strokeRoundedWeightScale
-                        : HugeIcons.strokeRoundedAward01,
-                    label: empty ? 'Récords (PR)' : 'Sentadilla Hack',
-                    value: empty ? '— kg' : '40.0 kg',
-                    detail: empty ? 'Sin récords aún' : 'Aumento de Fuerza',
-                    highlight: !empty,
+                    icon: hasRecord
+                        ? HugeIcons.strokeRoundedAward01
+                        : HugeIcons.strokeRoundedWeightScale,
+                    label: hasRecord
+                        ? latestRecord!.exerciseName
+                        : 'Récords (PR)',
+                    value: hasRecord
+                        ? formatWeight(
+                            latestRecord!.weightKg,
+                            weightUnit,
+                            decimals: 1,
+                            trimTrailingZero: false,
+                          )
+                        : '— ${weightUnit.label}',
+                    detail: hasRecord ? 'Aumento de Fuerza' : 'Sin récords aún',
+                    highlight: hasRecord,
                   ),
                 ),
               ],
