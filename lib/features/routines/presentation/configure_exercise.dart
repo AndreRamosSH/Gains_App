@@ -3,24 +3,33 @@ import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../../design_system/load_graphic.dart';
+import '../../profile/domain/user_profile.dart';
 import '../domain/routine_models.dart';
 import 'routine_widgets.dart';
 
 Future<RoutineExercise?> showExerciseConfiguration(
   BuildContext context,
-  RoutineExercise item,
-) => showModalBottomSheet<RoutineExercise>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: Colors.transparent,
-  constraints: const BoxConstraints(maxWidth: 393),
-  builder: (_) => _ConfigureExercise(item: item),
-);
+  RoutineExercise item, {
+  WeightUnit? weightUnit,
+}) {
+  final unit = resolveRoutineWeightUnit(context, overrideUnit: weightUnit);
+  return showModalBottomSheet<RoutineExercise>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    constraints: const BoxConstraints(maxWidth: 393),
+    builder: (_) => _ConfigureExercise(item: item, weightUnit: unit),
+  );
+}
 
 class _ConfigureExercise extends StatefulWidget {
-  const _ConfigureExercise({required this.item});
+  const _ConfigureExercise({
+    required this.item,
+    this.weightUnit = WeightUnit.kg,
+  });
   final RoutineExercise item;
+  final WeightUnit weightUnit;
   @override
   State<_ConfigureExercise> createState() => _ConfigureExerciseState();
 }
@@ -33,11 +42,16 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
     text: '${widget.item.reps}',
   );
   late final TextEditingController weight = TextEditingController(
-    text: widget.item.weight.toStringAsFixed(1),
+    text: convertWeight(
+      widget.item.weight,
+      widget.weightUnit,
+    ).toStringAsFixed(1),
   );
   late final TextEditingController rest = TextEditingController(
     text: '${widget.item.restSeconds}',
   );
+  late double _weightKg = widget.item.weight;
+  bool _weightEdited = false;
   late String loadType = widget.item.loadType;
   final List<double> additions = [];
   bool visual = false;
@@ -51,10 +65,15 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
     super.dispose();
   }
 
-  double get currentWeight =>
-      double.tryParse(weight.text.replaceAll(',', '.')) ?? 0;
-  void setWeight(double value) =>
-      setState(() => weight.text = value.clamp(0, 2000).toStringAsFixed(1));
+  double get currentWeightKg => _weightKg;
+  void setWeightKg(double valueKg) => setState(() {
+    _weightKg = valueKg.clamp(0.0, 2000.0);
+    _weightEdited = true;
+    weight.text = convertWeight(
+      _weightKg,
+      widget.weightUnit,
+    ).toStringAsFixed(1);
+  });
   void addWeight(double amount) {
     final sided = loadType != 'Polea';
     final base = switch (loadType) {
@@ -63,10 +82,10 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
       _ => 0.0,
     };
     final delta = amount * (sided ? 2 : 1);
-    final start = currentWeight < base ? base : currentWeight;
+    final start = currentWeightKg < base ? base : currentWeightKg;
     final newValue = (start + delta).clamp(0.0, 2000.0);
     additions.add(newValue - start);
-    setWeight(newValue);
+    setWeightKg(newValue);
   }
 
   void removeWeight() {
@@ -78,8 +97,11 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
     final delta = additions.isEmpty
         ? (loadType == 'Polea' ? 1.25 : 2.5)
         : additions.removeLast();
-    setWeight(
-      (currentWeight - delta).clamp(currentWeight >= base ? base : 0.0, 2000.0),
+    setWeightKg(
+      (currentWeightKg - delta).clamp(
+        currentWeightKg >= base ? base : 0.0,
+        2000.0,
+      ),
     );
   }
 
@@ -88,6 +110,7 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
         r = int.tryParse(reps.text),
         d = int.tryParse(rest.text);
     final w = double.tryParse(weight.text.replaceAll(',', '.'));
+    final wKg = w == null ? null : weightToKg(w, widget.weightUnit);
     if (s == null ||
         s < 1 ||
         s > 50 ||
@@ -98,9 +121,10 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
         d < 0 ||
         d > 3600 ||
         w == null ||
+        wKg == null ||
         !w.isFinite ||
         w < 0 ||
-        w > 2000) {
+        wKg > 2000) {
       setState(
         () => error =
             'Revisa los valores: series y repeticiones deben ser mayores a cero.',
@@ -112,7 +136,7 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
       widget.item.copyWith(
         sets: s,
         reps: r,
-        weight: w,
+        weight: _weightEdited ? _weightKg : widget.item.weight,
         restSeconds: d,
         loadType: loadType,
       ),
@@ -224,10 +248,20 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
                 children: [
                   Expanded(
                     child: _Field(
-                      label: 'CARGA INICIAL (KG)',
+                      label:
+                          'CARGA INICIAL (${widget.weightUnit.label.toUpperCase()})',
                       controller: weight,
                       decimal: true,
-                      onChanged: (_) => additions.clear(),
+                      onChanged: (value) {
+                        additions.clear();
+                        _weightEdited = true;
+                        final parsed = double.tryParse(
+                          value.replaceAll(',', '.'),
+                        );
+                        _weightKg = parsed == null
+                            ? 0
+                            : weightToKg(parsed, widget.weightUnit);
+                      },
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -255,7 +289,7 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
                   for (final seconds in [60, 90, 120, 180])
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.only(right: 6),
+                        padding: EdgeInsets.only(right: seconds == 180 ? 0 : 6),
                         child: _Option(
                           label: '${seconds}s',
                           active: rest.text == '$seconds',
@@ -295,7 +329,7 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
                 ],
               ),
               const SizedBox(height: 16),
-              GainsLoadGraphic(equipment: loadType, weight: currentWeight),
+              GainsLoadGraphic(equipment: loadType, weight: currentWeightKg),
               const SizedBox(height: 12),
               Text(
                 loadType == 'Polea'
@@ -348,7 +382,12 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
                       ),
                     ),
                     Text(
-                      '${currentWeight.toStringAsFixed(1)} kg',
+                      formatWeight(
+                        currentWeightKg,
+                        widget.weightUnit,
+                        decimals: 1,
+                        trimTrailingZero: false,
+                      ),
                       style: const TextStyle(
                         fontFamily: 'Space Mono',
                         fontWeight: FontWeight.bold,
@@ -361,7 +400,10 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Text(error!, style: const TextStyle(color: Colors.red)),
+                child: Text(
+                  error!,
+                  style: TextStyle(color: routineDangerColor(context)),
+                ),
               ),
             const SizedBox(height: 20),
             SizedBox(
