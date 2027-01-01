@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
+
+import '../../profile/domain/user_profile.dart';
 
 /// Exercise and planned sets supplied by the routine flow.
 @immutable
@@ -162,11 +165,17 @@ class WorkoutSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void editWeightInput(int index, String input) {
+  void editWeightInput(
+    int index,
+    String input, {
+    WeightUnit unit = WeightUnit.kg,
+  }) {
     final set = current.sets[index];
     final value = double.tryParse(input.replaceAll(',', '.'));
     set.weightValid = value != null && value.isFinite && value >= 0;
-    if (set.weightValid) set.weight = value!;
+    if (set.weightValid) {
+      set.weight = weightToKg(value!, unit);
+    }
     notifyListeners();
   }
 
@@ -178,10 +187,11 @@ class WorkoutSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void adjustWeight(double delta) {
+  void adjustWeight(double delta, {WeightUnit unit = WeightUnit.kg}) {
     final target = current.sets.indexWhere((s) => !s.completed);
     final set = current.sets[target < 0 ? current.sets.length - 1 : target];
-    set.weight = math.max(0, set.weight + delta);
+    final nextWeight = math.max(0.0, set.weight + weightToKg(delta, unit));
+    set.weight = nextWeight < 1e-9 ? 0.0 : nextWeight;
     set.weightValid = true;
     set.revision++;
     notifyListeners();
@@ -193,14 +203,14 @@ class WorkoutSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool toggleSet(int index) {
+  bool toggleSet(int index, {bool autoStartRest = true}) {
     final set = current.sets[index];
     if (!set.completed &&
         (!set.weightValid || !set.repsValid || set.reps <= 0)) {
       return false;
     }
     set.completed = !set.completed;
-    if (set.completed) {
+    if (set.completed && autoStartRest) {
       _restBaseDuration = Duration(seconds: current.exercise.restSeconds);
       restUntil = _now().add(_restBaseDuration!);
     }

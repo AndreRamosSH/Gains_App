@@ -9,6 +9,9 @@ import 'package:hugeicons/hugeicons.dart';
 import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../../design_system/load_graphic.dart';
+import '../../history/data/history_store.dart';
+import '../../profile/data/profile_store.dart';
+import '../../profile/domain/user_profile.dart';
 import '../data/workout_coachmark_provider.dart';
 import '../domain/workout_session.dart';
 import 'workout_coachmark_overlay.dart';
@@ -24,6 +27,7 @@ class WorkoutScreen extends StatelessWidget {
     required this.onDiscard,
     this.femaleAvatar = false,
     this.showCoachmark,
+    this.weightUnit,
   });
 
   final WorkoutSessionController controller;
@@ -37,48 +41,78 @@ class WorkoutScreen extends StatelessWidget {
   /// permanece oculto salvo que se pase `showCoachmark: true`.
   final bool? showCoachmark;
 
+  /// Unidad de visualización opcional; si es `null` lee `userSettingsProvider`
+  /// cuando existe `ProviderScope` y usa `WeightUnit.kg` en caso contrario.
+  final WeightUnit? weightUnit;
+
   @override
   Widget build(BuildContext context) {
     final hasProviderScope =
         context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
         null;
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        if (controller.isFinished) {
-          return _WorkoutSummaryScreen(
-            summary: controller.summary,
-            femaleAvatar: femaleAvatar,
-            onSave: onSave,
-            onDiscard: onDiscard,
-          );
-        }
-        if (showCoachmark != null) {
+
+    Widget buildContent({
+      required WeightUnit effectiveUnit,
+      required bool autoStartRest,
+      required bool hapticFeedback,
+      required bool coachmarkEnabled,
+      VoidCallback? onDismissCoachmark,
+      int? streakWeeks,
+    }) {
+      return AnimatedBuilder(
+        animation: controller,
+        builder: (context, _) {
+          if (controller.isFinished) {
+            return _WorkoutSummaryScreen(
+              summary: controller.summary,
+              femaleAvatar: femaleAvatar,
+              weightUnit: effectiveUnit,
+              streakWeeks: streakWeeks,
+              onSave: onSave,
+              onDiscard: onDiscard,
+            );
+          }
           return _WorkoutActiveScreen(
             controller: controller,
             onMinimize: onMinimize,
-            coachmarkEnabled: showCoachmark!,
+            weightUnit: effectiveUnit,
+            autoStartRest: autoStartRest,
+            hapticFeedback: hapticFeedback,
+            coachmarkEnabled: coachmarkEnabled,
+            onDismissCoachmark: onDismissCoachmark,
           );
-        }
-        if (hasProviderScope) {
-          return Consumer(
-            builder: (context, ref, _) {
-              final seen = ref.watch(workoutCoachmarkSeenProvider);
-              return _WorkoutActiveScreen(
-                controller: controller,
-                onMinimize: onMinimize,
-                coachmarkEnabled: !seen,
-                onDismissCoachmark: () =>
-                    ref.read(workoutCoachmarkSeenProvider.notifier).state =
-                        true,
-              );
-            },
-          );
-        }
-        return _WorkoutActiveScreen(
-          controller: controller,
-          onMinimize: onMinimize,
-          coachmarkEnabled: false,
+        },
+      );
+    }
+
+    if (!hasProviderScope) {
+      return buildContent(
+        effectiveUnit: weightUnit ?? WeightUnit.kg,
+        autoStartRest: true,
+        hapticFeedback: true,
+        coachmarkEnabled: showCoachmark ?? false,
+      );
+    }
+
+    return Consumer(
+      builder: (context, ref, _) {
+        final settings = ref.watch(userSettingsProvider);
+        final streakWeeks = ref.watch(
+          workoutStatsProvider.select((s) => s.currentStreakWeeks),
+        );
+        final seen = showCoachmark == null
+            ? ref.watch(workoutCoachmarkSeenProvider)
+            : true;
+        return buildContent(
+          effectiveUnit: weightUnit ?? settings.weightUnit,
+          autoStartRest: settings.autoStartRest,
+          hapticFeedback: settings.hapticFeedback,
+          coachmarkEnabled: showCoachmark ?? !seen,
+          onDismissCoachmark: showCoachmark == null
+              ? () =>
+                    ref.read(workoutCoachmarkSeenProvider.notifier).state = true
+              : null,
+          streakWeeks: streakWeeks,
         );
       },
     );
@@ -119,12 +153,18 @@ class _WorkoutActiveScreen extends StatefulWidget {
   const _WorkoutActiveScreen({
     required this.controller,
     required this.onMinimize,
+    required this.weightUnit,
+    required this.autoStartRest,
+    required this.hapticFeedback,
     required this.coachmarkEnabled,
     this.onDismissCoachmark,
   });
 
   final WorkoutSessionController controller;
   final VoidCallback onMinimize;
+  final WeightUnit weightUnit;
+  final bool autoStartRest;
+  final bool hapticFeedback;
   final bool coachmarkEnabled;
   final VoidCallback? onDismissCoachmark;
 
@@ -265,6 +305,7 @@ class _WorkoutActiveScreenState extends State<_WorkoutActiveScreen>
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: _RestOverlay(
               controller: widget.controller,
+              weightUnit: widget.weightUnit,
               onClose: () => Navigator.pop(dialogContext),
             ),
           ),
@@ -382,6 +423,8 @@ class _WorkoutActiveScreenState extends State<_WorkoutActiveScreen>
                                 const SizedBox(height: 18),
                                 _ExercisePanel(
                                   controller: controller,
+                                  weightUnit: widget.weightUnit,
+                                  hapticFeedback: widget.hapticFeedback,
                                   segmentedKey: _segmentedKey,
                                   onSelectMode: _handleSelectMode,
                                   onRest: () =>
@@ -390,10 +433,14 @@ class _WorkoutActiveScreenState extends State<_WorkoutActiveScreen>
                                 const SizedBox(height: 20),
                                 _SetsPanel(
                                   controller: controller,
+                                  weightUnit: widget.weightUnit,
                                   onComplete: (index) {
                                     final wasCompleted =
                                         current.sets[index].completed;
-                                    final changed = controller.toggleSet(index);
+                                    final changed = controller.toggleSet(
+                                      index,
+                                      autoStartRest: widget.autoStartRest,
+                                    );
                                     if (!changed) {
                                       ScaffoldMessenger.of(
                                         context,
@@ -405,7 +452,12 @@ class _WorkoutActiveScreenState extends State<_WorkoutActiveScreen>
                                         ),
                                       );
                                     } else if (!wasCompleted) {
-                                      _openRest(context);
+                                      if (widget.hapticFeedback) {
+                                        HapticFeedback.lightImpact();
+                                      }
+                                      if (widget.autoStartRest) {
+                                        _openRest(context);
+                                      }
                                     }
                                   },
                                 ),
@@ -476,12 +528,16 @@ class _WorkoutActiveScreenState extends State<_WorkoutActiveScreen>
 class _ExercisePanel extends StatelessWidget {
   const _ExercisePanel({
     required this.controller,
+    required this.weightUnit,
+    required this.hapticFeedback,
     required this.segmentedKey,
     required this.onSelectMode,
     required this.onRest,
   });
 
   final WorkoutSessionController controller;
+  final WeightUnit weightUnit;
+  final bool hapticFeedback;
   final GlobalKey segmentedKey;
   final ValueChanged<bool> onSelectMode;
   final VoidCallback onRest;
@@ -557,7 +613,7 @@ class _ExercisePanel extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        'PR ${record.toStringAsFixed(1)} kg',
+                        'PR ${formatWeight(record, weightUnit, decimals: 1, trimTrailingZero: false)}',
                         style: TextStyle(
                           fontFamily: 'Space Mono',
                           color: p.gold,
@@ -604,6 +660,8 @@ class _ExercisePanel extends StatelessWidget {
                     key: const ValueKey('load'),
                     controller: controller,
                     weight: pending.weight,
+                    weightUnit: weightUnit,
+                    hapticFeedback: hapticFeedback,
                     isPr: isPr,
                   )
                 : Container(
@@ -749,22 +807,29 @@ class _LoadVisualizer extends StatelessWidget {
     super.key,
     required this.controller,
     required this.weight,
+    required this.weightUnit,
+    required this.hapticFeedback,
     required this.isPr,
   });
   final WorkoutSessionController controller;
   final double weight;
+  final WeightUnit weightUnit;
+  final bool hapticFeedback;
   final bool isPr;
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
     final equipment = controller.current.exercise.equipment;
-    const amounts = [-5.0, -2.5, 2.5, 5.0];
+    final amounts = weightUnit == WeightUnit.kg
+        ? const [-5.0, -2.5, 2.5, 5.0]
+        : const [-10.0, -5.0, 5.0, 10.0];
     return Column(
       children: [
         GainsLoadGraphic(
           equipment: equipment,
           weight: weight,
           isPersonalRecord: isPr,
+          unit: weightUnit,
         ),
         const SizedBox(height: 8),
         Row(
@@ -777,8 +842,10 @@ class _LoadVisualizer extends StatelessWidget {
                   ),
                   child: InkWell(
                     onTap: () {
-                      HapticFeedback.selectionClick();
-                      controller.adjustWeight(amounts[i]);
+                      if (hapticFeedback) {
+                        HapticFeedback.selectionClick();
+                      }
+                      controller.adjustWeight(amounts[i], unit: weightUnit);
                     },
                     borderRadius: BorderRadius.circular(10),
                     child: Container(
@@ -969,8 +1036,13 @@ class _SmallButton extends StatelessWidget {
 }
 
 class _SetsPanel extends StatelessWidget {
-  const _SetsPanel({required this.controller, required this.onComplete});
+  const _SetsPanel({
+    required this.controller,
+    required this.weightUnit,
+    required this.onComplete,
+  });
   final WorkoutSessionController controller;
+  final WeightUnit weightUnit;
   final ValueChanged<int> onComplete;
   @override
   Widget build(BuildContext context) {
@@ -979,13 +1051,13 @@ class _SetsPanel extends StatelessWidget {
     return _Card(
       child: Column(
         children: [
-          const Row(
+          Row(
             children: [
-              _Header('SERIE', flex: 1),
-              _Header('PREVIO', flex: 2),
-              _Header('KG', flex: 2),
-              _Header('REPS', flex: 2),
-              SizedBox(width: 40),
+              const _Header('SERIE', flex: 1),
+              const _Header('PREVIO', flex: 2),
+              _Header(weightUnit.label.toUpperCase(), flex: 2),
+              const _Header('REPS', flex: 2),
+              const SizedBox(width: 40),
             ],
           ),
           const SizedBox(height: 12),
@@ -1011,7 +1083,7 @@ class _SetsPanel extends StatelessWidget {
                     child: Text(
                       controller.current.exercise.previousWeight == null
                           ? '—'
-                          : '${controller.current.exercise.previousWeight!.toStringAsFixed(0)} kg × ${controller.current.exercise.reps}',
+                          : '${formatWeight(controller.current.exercise.previousWeight!, weightUnit, decimals: 0)} × ${controller.current.exercise.reps}',
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1035,14 +1107,21 @@ class _SetsPanel extends StatelessWidget {
                         duration: const Duration(milliseconds: 180),
                         child: _SetInput(
                           key: ValueKey(
-                            'weight-${controller.exerciseIndex}-$i-${controller.current.sets[i].revision}',
+                            'weight-${controller.exerciseIndex}-$i-${controller.current.sets[i].revision}-${weightUnit.name}',
                           ),
-                          value: controller.current.sets[i].weight
-                              .toStringAsFixed(1),
-                          label: 'Peso serie ${i + 1}',
+                          value: formatWeightValue(
+                            controller.current.sets[i].weight,
+                            weightUnit,
+                            decimals: 1,
+                            trimTrailingZero: false,
+                          ),
+                          label: 'Peso serie ${i + 1} (${weightUnit.label})',
                           isValid: controller.current.sets[i].weightValid,
-                          onChanged: (value) =>
-                              controller.editWeightInput(i, value),
+                          onChanged: (value) => controller.editWeightInput(
+                            i,
+                            value,
+                            unit: weightUnit,
+                          ),
                         ),
                       ),
                     ),
@@ -1266,8 +1345,13 @@ class _SetInput extends StatelessWidget {
 }
 
 class _RestOverlay extends StatefulWidget {
-  const _RestOverlay({required this.controller, required this.onClose});
+  const _RestOverlay({
+    required this.controller,
+    required this.weightUnit,
+    required this.onClose,
+  });
   final WorkoutSessionController controller;
+  final WeightUnit weightUnit;
   final VoidCallback onClose;
   @override
   State<_RestOverlay> createState() => _RestOverlayState();
@@ -1352,7 +1436,7 @@ class _RestOverlayState extends State<_RestOverlay> {
                 Text(
                   next == null
                       ? '¡Series completadas!'
-                      : 'Siguiente: Serie ${completed + 1} · ${next.weight.toStringAsFixed(1)} kg × ${next.reps}',
+                      : 'Siguiente: Serie ${completed + 1} · ${formatWeight(next.weight, widget.weightUnit, decimals: 1, trimTrailingZero: false)} × ${next.reps}',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: p.secondary, fontSize: 14),
                 ),
@@ -1445,11 +1529,15 @@ class _WorkoutSummaryScreen extends StatefulWidget {
   const _WorkoutSummaryScreen({
     required this.summary,
     required this.femaleAvatar,
+    required this.weightUnit,
+    required this.streakWeeks,
     required this.onSave,
     required this.onDiscard,
   });
   final WorkoutSummary summary;
   final bool femaleAvatar;
+  final WeightUnit weightUnit;
+  final int? streakWeeks;
   final ValueChanged<WorkoutSummary> onSave;
   final VoidCallback onDiscard;
   @override
@@ -1458,18 +1546,9 @@ class _WorkoutSummaryScreen extends StatefulWidget {
 
 class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
   bool expanded = false;
-  String get volume {
-    final value = widget.summary.volume;
-    final number = value == value.roundToDouble()
-        ? value.toStringAsFixed(0)
-        : value.toStringAsFixed(1);
-    final pieces = number.split('.');
-    return pieces.first.replaceAllMapped(
-          RegExp(r'\B(?=(\d{3})+(?!\d))'),
-          (_) => ',',
-        ) +
-        (pieces.length > 1 ? '.${pieces[1]}' : '');
-  }
+
+  String get volumeLabel =>
+      formatVolume(widget.summary.volume, widget.weightUnit);
 
   @override
   Widget build(BuildContext context) {
@@ -1646,7 +1725,7 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                '$volume kg',
+                                volumeLabel,
                                 style: TextStyle(
                                   fontFamily: 'Space Mono',
                                   fontSize: 32,
@@ -1702,9 +1781,16 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                               ),
                             ),
                             Text(
-                              '—',
+                              widget.streakWeeks != null &&
+                                      widget.streakWeeks! > 0
+                                  ? '${widget.streakWeeks} sem'
+                                  : '—',
                               style: TextStyle(
-                                color: p.secondary,
+                                color:
+                                    widget.streakWeeks != null &&
+                                        widget.streakWeeks! > 0
+                                    ? p.text
+                                    : p.secondary,
                                 fontFamily: 'Space Mono',
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1770,7 +1856,12 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '${summary.personalRecord!.toStringAsFixed(1)} kg',
+                                formatWeight(
+                                  summary.personalRecord!,
+                                  widget.weightUnit,
+                                  decimals: 1,
+                                  trimTrailingZero: false,
+                                ),
                                 style: TextStyle(
                                   fontFamily: 'Space Mono',
                                   fontSize: 15,
@@ -1880,7 +1971,7 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
                           await Clipboard.setData(
                             ClipboardData(
                               text:
-                                  'Entrené ${summary.routineName}: $volume kg en ${summary.completedSets} ${summary.completedSets == 1 ? 'serie' : 'series'}.',
+                                  'Entrené ${summary.routineName}: $volumeLabel en ${summary.completedSets} ${summary.completedSets == 1 ? 'serie' : 'series'}.',
                             ),
                           );
                           if (context.mounted) {
