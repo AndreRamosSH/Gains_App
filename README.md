@@ -23,7 +23,9 @@ Gains se encuentra en desarrollo activo. La aplicación permite completar la bie
 
 Los datos del usuario (perfil, ajustes, rutinas, pesajes, historial y sesiones en curso) se guardan localmente sin conexión mediante Drift y SQLite, tanto en dispositivos móviles como en navegador web. La aplicación inicia limpia y ofrece en Ajustes la opción de cargar datos demo para explorar todas las pantallas. Además, si cierras o recargas la aplicación durante un entrenamiento, Gains detecta la sesión interrumpida al volver a abrirla para reanudarla en el punto exacto donde la dejaste o descartarla.
 
-En próximas etapas se incorporará el contenido visual descargable de los ejercicios y servicios opcionales de respaldo.
+El catálogo de 106 ejercicios carga miniaturas y animaciones técnicas bajo demanda desde CDN y las almacena en una caché local para consulta sin conexión. Desde Ajustes es posible descargar de forma manual todo el material visual de tus rutinas antes de entrenar offline y limpiar la caché cuando lo necesites; si un ejercicio aún no fue descargado, la interfaz muestra un respaldo limpio para que puedas seguir entrenando sin interrupciones.
+
+En próximas etapas se incorporarán servicios opcionales de respaldo en la nube.
 
 ## Vista previa
 
