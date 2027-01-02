@@ -17,9 +17,9 @@ import 'package:gains/features/routines/presentation/routine_screens.dart';
 import 'package:gains/features/routines/presentation/routine_widgets.dart';
 
 Future<void> _dismissHomeCoachmarkIfPresent(WidgetTester tester) async {
-  final skip = find.byKey(const ValueKey('home-coachmark-skip'));
-  if (skip.evaluate().isNotEmpty) {
-    await tester.tap(skip);
+  final next = find.byKey(const ValueKey('home-coachmark-next'));
+  if (next.evaluate().isNotEmpty) {
+    await tester.tap(next);
     await tester.pumpAndSettle();
   }
 }
