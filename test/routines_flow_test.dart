@@ -236,9 +236,6 @@ void main() {
 
       var createTapped = false;
       final store = RoutinesStore();
-      for (final r in [...store.state]) {
-        store.remove(r.id);
-      }
 
       await tester.pumpWidget(
         ProviderScope(
@@ -370,7 +367,7 @@ void main() {
       expect(formatRoutineDuration(12), '1 h');
       expect(formatRoutineDuration(16), '1 h 20 min');
 
-      final store = RoutinesStore();
+      final store = RoutinesStore(initial: buildDemoRoutines());
       await tester.pumpWidget(
         ProviderScope(
           overrides: [routinesProvider.overrideWith((ref) => store)],

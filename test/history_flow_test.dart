@@ -108,6 +108,7 @@ void main() {
     setViewport(tester, const Size(393, 852));
     final container = ProviderContainer();
     addTearDown(container.dispose);
+    container.read(workoutHistoryProvider.notifier).loadDemoData();
     final demoSessions = container.read(workoutHistoryProvider);
 
     await tester.pumpWidget(
