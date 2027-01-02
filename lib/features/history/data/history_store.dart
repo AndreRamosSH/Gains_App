@@ -1,12 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database_provider.dart';
+import '../../../core/database/gains_database.dart';
 import '../../profile/data/profile_store.dart';
 import '../../workout/domain/workout_session.dart';
 
-/// Registro de peso corporal en memoria (siempre almacenado en kg).
+/// Registro de peso corporal persistido localmente (siempre almacenado en kg).
 @immutable
 class BodyWeightEntry {
   const BodyWeightEntry({
@@ -32,6 +35,19 @@ class BodyWeightEntry {
     weightKg: weightKg ?? this.weightKg,
     note: note ?? this.note,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BodyWeightEntry &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          date == other.date &&
+          weightKg == other.weightKg &&
+          note == other.note;
+
+  @override
+  int get hashCode => Object.hash(id, date, weightKg, note);
 }
 
 /// Punto individual en la evolución de un récord personal.
@@ -145,7 +161,10 @@ class WorkoutStats {
       weeklyGoal <= 0 ? 0 : (weeklyAttendance / weeklyGoal).clamp(0.0, 1.0);
 }
 
-/// Historial completo en memoria precargado con sesiones demo en español.
+/// Historial completo en memoria; inicia vacío para un arranque limpio.
+///
+/// Las sesiones de demostración pueden cargarse explícitamente vía
+/// `WorkoutHistoryStore.loadDemoData()`. (Su persistencia Drift va en Parte 7C.)
 final workoutHistoryProvider =
     StateNotifierProvider<WorkoutHistoryStore, List<WorkoutSummary>>(
       (ref) => WorkoutHistoryStore(),
@@ -160,10 +179,12 @@ final visibleWorkoutHistoryProvider = Provider<List<WorkoutSummary>>((ref) {
   return ref.watch(workoutHistoryProvider);
 });
 
-/// Bitácora de peso corporal en memoria precargada con datos demo.
+/// Bitácora de peso corporal respaldada por Drift (`BodyWeightEntriesTable`).
+///
+/// Inicia vacío (`const []`) hasta hidratar desde Drift o cargar datos demo.
 final bodyWeightLogProvider =
     StateNotifierProvider<BodyWeightLogStore, List<BodyWeightEntry>>(
-      (ref) => BodyWeightLogStore(),
+      (ref) => BodyWeightLogStore(database: ref.watch(gainsDatabaseProvider)),
     );
 
 /// Bitácora visible de peso corporal; respeta `previewEmptyData`.
@@ -219,7 +240,7 @@ class WorkoutHistoryStore extends StateNotifier<List<WorkoutSummary>> {
     List<WorkoutSummary>? initial,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now,
-       super(_sortSessions(initial ?? buildDemoWorkoutHistory(now: now?.call())));
+       super(_sortSessions(initial ?? const []));
 
   final DateTime Function() _now;
 
@@ -270,56 +291,148 @@ class WorkoutHistoryStore extends StateNotifier<List<WorkoutSummary>> {
     state = const [];
   }
 
-  void resetDemoData() {
+  void loadDemoData() {
     state = _sortSessions(buildDemoWorkoutHistory(now: _now()));
   }
+
+  void resetDemoData() => loadDemoData();
 }
 
 class BodyWeightLogStore extends StateNotifier<List<BodyWeightEntry>> {
   BodyWeightLogStore({
     List<BodyWeightEntry>? initial,
     DateTime Function()? now,
+    GainsDatabase? database,
   }) : _now = now ?? DateTime.now,
-       super(_sortWeights(initial ?? buildDemoBodyWeightLog(now: now?.call())));
+       _db = database,
+       super(_sortWeights(initial ?? const []));
 
   final DateTime Function() _now;
+  final GainsDatabase? _db;
+  Future<void> _writeQueue = Future<void>.value();
   int _counter = 0;
 
-  void addEntry({required double weightKg, DateTime? date, String? note}) {
+  /// Espera a que concluyan todas las escrituras pendientes en Drift.
+  Future<void> flush() => _writeQueue;
+
+  /// Hidrata los registros de peso corporal desde `BodyWeightEntriesTable`.
+  Future<void> hydrate() async {
+    final db = _db;
+    if (db == null) return;
+    await _writeQueue;
+    if (!mounted) return;
+    final rows =
+        await (db.select(db.bodyWeightEntriesTable)
+              ..orderBy([(t) => OrderingTerm.desc(t.recordedAt)]))
+            .get();
+    if (!mounted) return;
+    state = _sortWeights([
+      for (final row in rows)
+        BodyWeightEntry(
+          id: row.id,
+          date: row.recordedAt,
+          weightKg: row.weightKg,
+          note: row.note,
+        ),
+    ]);
+  }
+
+  Future<void> addEntry({
+    required double weightKg,
+    DateTime? date,
+    String? note,
+  }) {
     final entryDate = date ?? _now();
     final day = _dateOnly(entryDate);
     final rounded = double.parse(weightKg.toStringAsFixed(1));
     final existingIndex = state.indexWhere((e) => _dateOnly(e.date) == day);
+    late final BodyWeightEntry persisted;
     if (existingIndex != -1) {
       final updated = [...state];
-      updated[existingIndex] = updated[existingIndex].copyWith(
+      persisted = updated[existingIndex].copyWith(
         date: entryDate,
         weightKg: rounded,
         note: note,
       );
+      updated[existingIndex] = persisted;
       state = _sortWeights(updated);
-      return;
+    } else {
+      _counter++;
+      persisted = BodyWeightEntry(
+        id: 'bw-${entryDate.millisecondsSinceEpoch}-$_counter',
+        date: entryDate,
+        weightKg: rounded,
+        note: note,
+      );
+      state = _sortWeights([persisted, ...state]);
     }
-    _counter++;
-    final entry = BodyWeightEntry(
-      id: 'bw-${entryDate.millisecondsSinceEpoch}-$_counter',
-      date: entryDate,
-      weightKg: rounded,
-      note: note,
-    );
-    state = _sortWeights([entry, ...state]);
+    return _enqueueWrite((db) async {
+      await db
+          .into(db.bodyWeightEntriesTable)
+          .insertOnConflictUpdate(
+            BodyWeightEntriesTableCompanion(
+              id: Value(persisted.id),
+              recordedAt: Value(persisted.date),
+              weightKg: Value(persisted.weightKg),
+              note: Value(persisted.note),
+            ),
+          );
+    });
   }
 
-  void removeEntry(String id) {
+  Future<void> removeEntry(String id) {
     state = state.where((entry) => entry.id != id).toList(growable: false);
+    return _enqueueWrite((db) async {
+      await (db.delete(
+        db.bodyWeightEntriesTable,
+      )..where((t) => t.id.equals(id))).go();
+    });
   }
 
-  void clear() {
+  Future<void> clear() {
     state = const [];
+    return _enqueueWrite((db) async {
+      await db.delete(db.bodyWeightEntriesTable).go();
+    });
   }
 
-  void resetDemoData() {
-    state = _sortWeights(buildDemoBodyWeightLog(now: _now()));
+  Future<void> loadDemoData() {
+    final demoEntries = _sortWeights(buildDemoBodyWeightLog(now: _now()));
+    state = demoEntries;
+    return _enqueueWrite((db) async {
+      await db.transaction(() async {
+        await db.delete(db.bodyWeightEntriesTable).go();
+        await db.batch((batch) {
+          batch.insertAllOnConflictUpdate(db.bodyWeightEntriesTable, [
+            for (final entry in demoEntries)
+              BodyWeightEntriesTableCompanion.insert(
+                id: entry.id,
+                recordedAt: entry.date,
+                weightKg: entry.weightKg,
+                note: Value(entry.note),
+              ),
+          ]);
+        });
+      });
+    });
+  }
+
+  Future<void> resetDemoData() => loadDemoData();
+
+  Future<void> _enqueueWrite(Future<void> Function(GainsDatabase db) action) {
+    final db = _db;
+    if (db == null) return Future<void>.value();
+    final next = _writeQueue.then((_) async {
+      if (!mounted) return;
+      try {
+        await action(db);
+      } catch (_) {
+        if (!mounted) return;
+        rethrow;
+      }
+    });
+    _writeQueue = next.catchError((Object _) {});
+    return next;
   }
 }
 
