@@ -12,15 +12,25 @@ import 'package:gains/features/profile/data/profile_store.dart';
 import 'package:gains/features/profile/domain/user_profile.dart';
 import 'package:gains/features/routines/data/routines_store.dart';
 import 'package:gains/features/routines/domain/routine_models.dart';
+import 'package:gains/features/routines/presentation/routine_screens.dart';
 import 'package:gains/features/shell/presentation/gains_shell.dart';
 import 'package:gains/features/workout/domain/workout_session.dart';
 import 'package:gains/features/workout/presentation/workout_screen.dart';
+
+Future<void> _dismissHomeCoachmarkIfVisible(WidgetTester tester) async {
+  final skip = find.byKey(const ValueKey('home-coachmark-skip'));
+  if (skip.evaluate().isNotEmpty) {
+    await tester.tap(skip);
+    await tester.pumpAndSettle();
+  }
+}
 
 Future<void> _completeOnboarding(
   WidgetTester tester, {
   required String name,
   bool female = false,
   int? trainingDays,
+  bool dismissTour = true,
 }) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 1300));
@@ -39,12 +49,17 @@ Future<void> _completeOnboarding(
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
   }
-  if (trainingDays != null) {
-    await tester.tap(find.text('$trainingDays'));
+  final targetDays = trainingDays ?? 4;
+  final dayOption = find.text('$targetDays');
+  if (dayOption.evaluate().isNotEmpty) {
+    await tester.tap(dayOption);
     await tester.pumpAndSettle();
   }
   await tester.tap(find.text('Comenzar a entrenar'));
   await tester.pumpAndSettle();
+  if (dismissTour) {
+    await _dismissHomeCoachmarkIfVisible(tester);
+  }
 }
 
 void main() {
@@ -173,11 +188,18 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
-      // Al volver a Inicio las rutinas demo ya aparecen pobladas
+      // Al volver a Inicio las rutinas demo ya aparecen pobladas en orden real
       await tester.tap(find.byTooltip('Inicio'));
       await tester.pumpAndSettle();
       expect(find.text('Aún no tienes rutinas'), findsNothing);
-      expect(find.text('Rutina de Espalda y Bíceps'), findsOneWidget);
+      expect(find.text('Rutina de Cuerpo Completo'), findsOneWidget);
+      final backRoutineFinder = find.text('Rutina de Espalda y Bíceps');
+      await tester.scrollUntilVisible(
+        backRoutineFinder,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(backRoutineFinder, findsOneWidget);
     },
   );
 
@@ -340,6 +362,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _dismissHomeCoachmarkIfVisible(tester);
 
     // Inicio muestra datos vivos demo (peso, asistencia real y PR más reciente)
     expect(find.text('78.0 kg'), findsOneWidget);
@@ -465,6 +488,220 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         activeSession.dispose();
       }
+    },
+  );
+
+  testWidgets(
+    'tour guiado de 3 pasos cubre Inicio (1 DE 3), Progreso (3 DE 3) y se reinicia desde Ajustes',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: container, child: const GainsApp()),
+      );
+      await _completeOnboarding(tester, name: 'Camila', dismissTour: false);
+
+      // Paso 1 DE 3 en Inicio.
+      expect(
+        find.byKey(const ValueKey('home-coachmark-overlay')),
+        findsOneWidget,
+      );
+      expect(find.text('1 DE 3'), findsOneWidget);
+      expect(find.text('Organiza tus rutinas'), findsOneWidget);
+      expect(
+        container.read(userSettingsProvider).homeCoachmarkSeen,
+        isFalse,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('home-coachmark-next')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('home-coachmark-overlay')),
+        findsNothing,
+      );
+      expect(
+        container.read(userSettingsProvider).homeCoachmarkSeen,
+        isTrue,
+      );
+
+      // Paso 3 DE 3 en Progreso.
+      await tester.tap(find.byTooltip('Progreso'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('progress-coachmark-overlay')),
+        findsOneWidget,
+      );
+      expect(find.text('3 DE 3'), findsOneWidget);
+      expect(find.text('Sigue tu progreso offline'), findsOneWidget);
+      expect(find.text('Finalizar'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('progress-coachmark-next')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('progress-coachmark-overlay')),
+        findsNothing,
+      );
+      expect(
+        container.read(userSettingsProvider).progressCoachmarkSeen,
+        isTrue,
+      );
+
+      // Repetir guía interactiva en Ajustes reinicia el tour y vuelve a Inicio.
+      await tester.tap(find.byTooltip('Ajustes'));
+      await tester.pumpAndSettle();
+      final repeatFinder = find.text('Repetir guía interactiva');
+      await tester.scrollUntilVisible(
+        repeatFinder,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(repeatFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(repeatFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Guía interactiva reiniciada'), findsOneWidget);
+      expect(container.read(selectedTabProvider), 0);
+      expect(
+        find.byKey(const ValueKey('home-coachmark-overlay')),
+        findsOneWidget,
+      );
+
+      // Omitir marca todos los coachmarks como vistos.
+      await tester.tap(find.byKey(const ValueKey('home-coachmark-skip')));
+      await tester.pumpAndSettle();
+      final settings = container.read(userSettingsProvider);
+      expect(settings.homeCoachmarkSeen, isTrue);
+      expect(settings.coachmarkSeen, isTrue);
+      expect(settings.progressCoachmarkSeen, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CTA Crear primera rutina en Inicio abre RoutineEditorScreen en 1 toque y rutinas propias usan PR previo real',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const customRoutine = Routine(
+        id: 'custom-user-push',
+        name: 'Empuje Propio',
+        focus: ['Pecho'],
+        exercises: [
+          RoutineExercise(
+            exercise: Exercise(
+              id: 'pectorals/barbell-bench-press',
+              name: 'Press de banca con barra',
+              muscle: 'pectorals',
+              bodyPart: 'chest',
+              equipment: 'barbell',
+            ),
+            sets: 3,
+            reps: 8,
+            weight: 80,
+          ),
+          RoutineExercise(
+            exercise: Exercise(
+              id: 'pectorals/cable-fly',
+              name: 'Apertura en polea',
+              muscle: 'pectorals',
+              bodyPart: 'chest',
+              equipment: 'cable',
+            ),
+            sets: 3,
+            reps: 12,
+            weight: 20,
+          ),
+        ],
+      );
+
+      final priorSession = WorkoutSummary(
+        id: 'ws-prior-pr',
+        routineId: 'custom-user-push',
+        routineName: 'Empuje Propio',
+        duration: const Duration(minutes: 40),
+        completedSets: 3,
+        volume: 1980,
+        completedAt: DateTime(2027, 1, 1, 18, 0),
+        personalRecord: 82.5,
+        personalRecordExerciseName: 'Press de banca con barra',
+        exercises: const [
+          WorkoutSummaryExercise(
+            id: 'pectorals/barbell-bench-press',
+            name: 'Press de banca con barra',
+            completedSets: 3,
+            volume: 1980,
+          ),
+        ],
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          profileProvider.overrideWith((_) => ProfileStore(UserProfile.demo)),
+          workoutHistoryProvider.overrideWith(
+            (_) => WorkoutHistoryStore(initial: [priorSession]),
+          ),
+          userSettingsProvider.overrideWith(
+            (_) => UserSettingsStore(
+              const UserSettings(
+                homeCoachmarkSeen: true,
+                coachmarkSeen: true,
+                progressCoachmarkSeen: true,
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(theme: GainsTheme.light, home: const GainsShell()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Con 0 rutinas, pulsar "Crear primera rutina" abre RoutineEditorScreen en 1 toque.
+      final createBtn = find.text('Crear primera rutina');
+      await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(createBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(createBtn);
+      await tester.pumpAndSettle();
+      expect(find.byType(RoutineEditorScreen), findsOneWidget);
+
+      Navigator.of(tester.element(find.byType(RoutineEditorScreen))).pop();
+      await tester.pumpAndSettle();
+
+      // 2. Guardar rutina propia y al iniciarla verificar previousWeight real desde PRs.
+      await container.read(routinesProvider.notifier).save(customRoutine);
+      await tester.pumpAndSettle();
+
+      final startBtn = find.byTooltip('Iniciar entrenamiento').first;
+      await tester.ensureVisible(startBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(startBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      final active = container.read(activeWorkoutProvider)!;
+      expect(active.progress[0].exercise.previousWeight, 82.5);
+      expect(active.progress[1].exercise.previousWeight, isNull);
+      expect(find.textContaining('× 8'), findsWidgets);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
     },
   );
 }

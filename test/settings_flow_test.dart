@@ -157,11 +157,11 @@ void main() {
     expect(container.read(profileProvider)?.avatar, 'Femenino');
 
     await _scrollToAndTap(tester, find.text('Edad'));
-    await tester.enterText(find.byType(TextField), '5');
+    await tester.enterText(find.byType(TextField), '12');
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ingresa una edad entre 10 y 100 años.'), findsOneWidget);
+    expect(find.text('Ingresa una edad entre 13 y 100 años.'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '25');
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
@@ -431,18 +431,74 @@ void main() {
       'Descanso por Defecto',
       'Unidad de Carga',
       'Idioma',
-      'Cargar datos demo',
+      'Repetir guía interactiva',
       'Volver a ver la bienvenida',
       'Github',
+      'Cargar datos demo',
       'Limpiar historial',
       'Restablecer Datos',
     ]) {
       await verifyRow(label);
     }
 
+    await tester.scrollUntilVisible(
+      find.text('Estado de Inicio'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     final previewHeading = tester.widget<Text>(find.text('Estado de Inicio'));
     expect(previewHeading.style?.fontSize, 16);
     expect(previewHeading.style?.height, closeTo(22 / 16, 0.001));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'usa UserProfile.empty sin datos demo si profile es null, formatea 1 DÍA/SEM y valida historial vacío',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(_buildTestApp(container: container));
+      await tester.pumpAndSettle();
+
+      expect(find.text('André'), findsNothing);
+      expect(find.text('28 OCT'), findsNothing);
+      expect(find.text('Tu perfil'), findsOneWidget);
+      expect(find.text('Sin definir'), findsOneWidget);
+
+      // Singular '1 DÍA/SEM' en el badge del header.
+      container
+          .read(profileProvider.notifier)
+          .setProfile(UserProfile.empty.copyWith(name: 'Camila', trainingDays: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('META 70.0 KG · 1 DÍA/SEM'), findsOneWidget);
+
+      // Limpiar historial con 0 sesiones muestra SnackBar sin abrir diálogo.
+      await _scrollToAndTap(tester, find.text('Limpiar historial'));
+      expect(find.text('El historial ya está vacío'), findsOneWidget);
+      expect(find.text('¿Limpiar historial?'), findsNothing);
+
+      // Repetir guía interactiva reinicia el tour y cambia a tab Inicio (0).
+      container.read(selectedTabProvider.notifier).state = 4;
+      await container.read(userSettingsProvider.notifier).markAllCoachmarksSeen();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView), const Offset(0, 600));
+      await tester.pumpAndSettle();
+      await _scrollToAndTap(tester, find.text('Repetir guía interactiva'));
+      expect(find.text('Guía interactiva reiniciada'), findsOneWidget);
+      expect(container.read(selectedTabProvider), 0);
+      final settings = container.read(userSettingsProvider);
+      expect(settings.homeCoachmarkSeen, isFalse);
+      expect(settings.coachmarkSeen, isFalse);
+      expect(settings.progressCoachmarkSeen, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

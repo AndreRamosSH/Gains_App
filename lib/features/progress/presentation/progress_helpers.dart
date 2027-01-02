@@ -326,29 +326,18 @@ buildVolumeRangeData(
         heading: 'VOLUMEN TOTAL (SEMANA ACTUAL)',
       );
     case VolumeRange.month:
-      final currentWeekStart = progressStartOfIsoWeek(ref);
+      final currentMonth = DateTime(ref.year, ref.month);
+      final prevMonth = DateTime(ref.year, ref.month - 1);
       final values = List<double>.filled(4, 0);
-      for (final s in sessions) {
-        final dt = s.completedAt;
-        if (dt == null) continue;
-        final wStart = progressStartOfIsoWeek(dt);
-        final diffWeeks = currentWeekStart.difference(wStart).inDays ~/ 7;
-        if (diffWeeks >= 0 && diffWeeks < 4) {
-          values[3 - diffWeeks] += s.volume;
-        }
+      for (final s in sessionsInMonth(sessions, currentMonth)) {
+        final day = s.completedAt!.day;
+        final weekIndex = ((day - 1) ~/ 7).clamp(0, 3);
+        values[weekIndex] += s.volume;
       }
-      final prevWindowTotal = sessions
-          .where((s) {
-            final dt = s.completedAt;
-            if (dt == null) return false;
-            final diffWeeks =
-                currentWeekStart
-                    .difference(progressStartOfIsoWeek(dt))
-                    .inDays ~/
-                7;
-            return diffWeeks >= 4 && diffWeeks < 8;
-          })
-          .fold<double>(0, (sum, s) => sum + s.volume);
+      final prevMonthTotal = sessionsInMonth(
+        sessions,
+        prevMonth,
+      ).fold<double>(0, (sum, s) => sum + s.volume);
       final total = values.fold<double>(0, (a, b) => a + b);
       final maxIdx = _indexOfMax(values);
       return (
@@ -362,7 +351,7 @@ buildVolumeRangeData(
             ),
         ],
         totalKg: total,
-        deltaPercent: _percentDelta(total, prevWindowTotal),
+        deltaPercent: _percentDelta(total, prevMonthTotal),
         heading: 'VOLUMEN TOTAL (${kSpanishMonths[ref.month - 1].toUpperCase()})',
       );
     case VolumeRange.threeMonths:
@@ -527,6 +516,19 @@ BodyWeightSummary computeBodyWeightSummary(
     remainingKg: goalReached ? 0 : remaining,
     goalReached: goalReached,
   );
+}
+
+/// Indica si una variación [deltaKg] de peso corporal avanza hacia la meta
+/// [targetKg] respecto a [referenceKg] (o mantiene el peso cuando es ~0).
+bool isWeightDeltaImproving({
+  required double deltaKg,
+  required double referenceKg,
+  required double targetKg,
+}) {
+  if (deltaKg.abs() < 0.05) return true;
+  final goalDiff = targetKg - referenceKg;
+  if (goalDiff.abs() < 0.05) return deltaKg <= 0;
+  return goalDiff > 0 ? deltaKg > 0 : deltaKg < 0;
 }
 
 /// Calcula la racha más larga de días entrenados considerando la ventana de

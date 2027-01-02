@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../design_system/gains_coachmark.dart';
 import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../history/data/history_store.dart';
@@ -66,7 +67,7 @@ class PreviewThemeNotifier extends StateController<ThemeMode> {
 class GainsShell extends ConsumerStatefulWidget {
   const GainsShell({
     super.key,
-    this.name = 'André',
+    this.name = '',
     this.currentWeight = 78,
     this.targetWeight = 70,
     this.trainingDays = 4,
@@ -99,16 +100,29 @@ class GainsShell extends ConsumerStatefulWidget {
   ConsumerState<GainsShell> createState() => _GainsShellState();
 }
 
-class _GainsShellState extends ConsumerState<GainsShell> {
+enum _ShellCoachmarkStep { home, progress }
+
+class _GainsShellState extends ConsumerState<GainsShell>
+    with WidgetsBindingObserver {
+  final GlobalKey _shellStackKey = GlobalKey();
+  final GlobalKey _trainTabKey = GlobalKey();
+  final GlobalKey _progressTabKey = GlobalKey();
+
   WorkoutSessionController? _observedController;
   VoidCallback? _draftListener;
   WorkoutSessionController? _ownedController;
   ProviderContainer? _providerContainer;
   bool _recoveryChecked = false;
+  bool _recoveryDialogOpen = false;
+  _ShellCoachmarkStep? _desiredCoachmarkStep;
+  _ShellCoachmarkStep? _measuredCoachmarkStep;
+  Rect? _coachmarkTargetRect;
+  bool _coachmarkMeasureScheduled = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkInterruptedWorkout();
     });
@@ -121,7 +135,14 @@ class _GainsShellState extends ConsumerState<GainsShell> {
   }
 
   @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    _scheduleCoachmarkMeasure(_desiredCoachmarkStep);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _detachDraftListener();
     final controller = _ownedController;
     _ownedController = null;
@@ -195,17 +216,27 @@ class _GainsShellState extends ConsumerState<GainsShell> {
     _attachDraftListener(restored);
     ref.read(activeWorkoutProvider.notifier).state = restored;
 
-    final resume = await showGainsConfirmDialog(
-      context,
-      dialogKey: const ValueKey('interrupted-workout-confirm-dialog'),
-      title: 'Entrenamiento interrumpido',
-      message:
-          'Tienes una sesión sin terminar de ${restored.routineName}. ¿Quieres retomarla?',
-      confirmLabel: 'Reanudar',
-      cancelLabel: 'Descartar',
-      variant: GainsConfirmVariant.primary,
-      barrierDismissible: false,
-    );
+    if (mounted) {
+      setState(() => _recoveryDialogOpen = true);
+    }
+    final bool resume;
+    try {
+      resume = await showGainsConfirmDialog(
+        context,
+        dialogKey: const ValueKey('interrupted-workout-confirm-dialog'),
+        title: 'Entrenamiento interrumpido',
+        message:
+            'Tienes una sesión sin terminar de ${restored.routineName}. ¿Quieres retomarla?',
+        confirmLabel: 'Reanudar',
+        cancelLabel: 'Descartar',
+        variant: GainsConfirmVariant.primary,
+        barrierDismissible: false,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _recoveryDialogOpen = false);
+      }
+    }
 
     if (!mounted) return;
 
@@ -301,27 +332,39 @@ class _GainsShellState extends ConsumerState<GainsShell> {
       return;
     }
     if (routine.exercises.isEmpty) return;
+    final records = ref.read(personalRecordsProvider);
+    final prByExerciseId = <String, double>{
+      for (final record in records) record.exerciseId: record.weightKg,
+    };
+    final prByExerciseName = <String, double>{
+      for (final record in records) record.exerciseName: record.weightKg,
+    };
     final session = WorkoutSessionController(
       routineId: routine.id,
       routineName: routine.name,
       exercises: [
         for (final item in routine.exercises)
-          WorkoutExercise(
-            id: item.exercise.id,
-            name: item.exercise.name,
-            muscle: item.exercise.muscleLabel,
-            equipment: item.loadType,
-            sets: item.sets,
-            reps: item.reps,
-            weight: item.weight,
-            restSeconds: item.restSeconds,
-            // La ilustración de muestra de Figma no corresponde necesariamente al
-            // ejercicio elegido. El material específico se conectará con el CDN.
-            imageAsset: null,
-            previousWeight: routine.id.startsWith('demo-') && item.weight > 0
-                ? item.weight
-                : null,
-          ),
+          () {
+            final existingPr =
+                prByExerciseId[item.exercise.id] ??
+                prByExerciseName[item.exercise.name];
+            return WorkoutExercise(
+              id: item.exercise.id,
+              name: item.exercise.name,
+              muscle: item.exercise.muscleLabel,
+              equipment: item.loadType,
+              sets: item.sets,
+              reps: item.reps,
+              weight: item.weight,
+              restSeconds: item.restSeconds,
+              // La ilustración de muestra de Figma no corresponde necesariamente al
+              // ejercicio elegido. El material específico se conectará con el CDN.
+              imageAsset: null,
+              previousWeight: existingPr != null && existingPr > 0
+                  ? existingPr
+                  : null,
+            );
+          }(),
       ],
     );
     _attachDraftListener(session);
@@ -354,6 +397,82 @@ class _GainsShellState extends ConsumerState<GainsShell> {
     }
   }
 
+  void _scheduleCoachmarkMeasure(_ShellCoachmarkStep? step) {
+    if (_coachmarkMeasureScheduled) return;
+    _coachmarkMeasureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _coachmarkMeasureScheduled = false;
+      if (!mounted) return;
+      final desired = _desiredCoachmarkStep;
+      if (desired == null) {
+        if (_coachmarkTargetRect != null || _measuredCoachmarkStep != null) {
+          setState(() {
+            _coachmarkTargetRect = null;
+            _measuredCoachmarkStep = null;
+          });
+        }
+        return;
+      }
+      final targetKey = desired == _ShellCoachmarkStep.home
+          ? _trainTabKey
+          : _progressTabKey;
+      final nextRect = measureCoachmarkTarget(targetKey, _shellStackKey);
+      if (nextRect == null) return;
+      if (_measuredCoachmarkStep != desired ||
+          coachmarkRectChanged(_coachmarkTargetRect, nextRect)) {
+        setState(() {
+          _measuredCoachmarkStep = desired;
+          _coachmarkTargetRect = nextRect;
+        });
+      }
+    });
+  }
+
+  Widget _buildCoachmarkOverlay(_ShellCoachmarkStep step, Rect targetRect) {
+    return switch (step) {
+      _ShellCoachmarkStep.home => GainsCoachmarkOverlay(
+        overlayKey: const ValueKey('home-coachmark-overlay'),
+        spotlightKey: const ValueKey('home-coachmark-spotlight'),
+        tooltipKey: const ValueKey('home-coachmark-tooltip'),
+        skipKey: const ValueKey('home-coachmark-skip'),
+        nextKey: const ValueKey('home-coachmark-next'),
+        targetRect: targetRect,
+        stepLabel: '1 DE 3',
+        title: 'Organiza tus rutinas',
+        description:
+            'Crea tus rutinas y elige ejercicios del catálogo desde Entrenar para empezar tus sesiones.',
+        nextLabel: 'Siguiente',
+        onNext: () => unawaited(
+          ref.read(userSettingsProvider.notifier).setHomeCoachmarkSeen(true),
+        ),
+        onSkip: () => unawaited(
+          ref.read(userSettingsProvider.notifier).markAllCoachmarksSeen(),
+        ),
+      ),
+      _ShellCoachmarkStep.progress => GainsCoachmarkOverlay(
+        overlayKey: const ValueKey('progress-coachmark-overlay'),
+        spotlightKey: const ValueKey('progress-coachmark-spotlight'),
+        tooltipKey: const ValueKey('progress-coachmark-tooltip'),
+        skipKey: const ValueKey('progress-coachmark-skip'),
+        nextKey: const ValueKey('progress-coachmark-next'),
+        targetRect: targetRect,
+        stepLabel: '3 DE 3',
+        title: 'Sigue tu progreso offline',
+        description:
+            'Consulta tu asistencia, volumen semanal, peso corporal y récords guardados en tu dispositivo.',
+        nextLabel: 'Finalizar',
+        onNext: () => unawaited(
+          ref
+              .read(userSettingsProvider.notifier)
+              .setProgressCoachmarkSeen(true),
+        ),
+        onSkip: () => unawaited(
+          ref.read(userSettingsProvider.notifier).markAllCoachmarksSeen(),
+        ),
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<WorkoutSessionController?>(activeWorkoutProvider, (
@@ -382,139 +501,195 @@ class _GainsShellState extends ConsumerState<GainsShell> {
     final effectiveTrainingDays = profile?.trainingDays ?? widget.trainingDays;
     final effectiveFemaleAvatar =
         profile?.isFemaleAvatar ?? widget.femaleAvatar;
+    final homeRoutines = routines.take(3).toList();
+    final _ShellCoachmarkStep? activeCoachmarkStep =
+        session == null && !_recoveryDialogOpen
+        ? switch (selected) {
+            0 when !settings.homeCoachmarkSeen => _ShellCoachmarkStep.home,
+            2 when !settings.progressCoachmarkSeen =>
+              _ShellCoachmarkStep.progress,
+            _ => null,
+          }
+        : null;
+    _desiredCoachmarkStep = activeCoachmarkStep;
+    _scheduleCoachmarkMeasure(activeCoachmarkStep);
     final p = context.gains;
-    return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 393),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                Expanded(
-                  child: switch (selected) {
-                    0 => HomeScreen(
-                      preview: routines.isEmpty ? HomePreview.empty : preview,
-                      name: effectiveName,
-                      currentWeight: effectiveCurrentWeight,
-                      targetWeight: effectiveTargetWeight,
-                      trainingDays: effectiveTrainingDays,
-                      femaleAvatar: effectiveFemaleAvatar,
-                      weightUnit: settings.weightUnit,
-                      weeklyAttendance: stats.weeklyAttendance,
-                      latestRecord: records.isEmpty ? null : records.first,
-                      isDataEmpty: settings.previewEmptyData,
-                      routines: [
-                        ...routines
-                            .where((r) => !r.id.startsWith('demo-'))
-                            .toList()
-                            .reversed,
-                        ...routines.where(
-                          (r) => r.id == 'demo-back' || r.id == 'demo-legs',
+    return Stack(
+      key: _shellStackKey,
+      children: [
+        Scaffold(
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 393),
+              child: SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: switch (selected) {
+                        0 => HomeScreen(
+                          preview: homeRoutines.isEmpty
+                              ? HomePreview.empty
+                              : preview,
+                          name: effectiveName,
+                          currentWeight: effectiveCurrentWeight,
+                          targetWeight: effectiveTargetWeight,
+                          trainingDays: effectiveTrainingDays,
+                          femaleAvatar: effectiveFemaleAvatar,
+                          weightUnit: settings.weightUnit,
+                          weeklyAttendance: stats.weeklyAttendance,
+                          latestRecord: records.isEmpty ? null : records.first,
+                          isDataEmpty: settings.previewEmptyData,
+                          routines: homeRoutines,
+                          onOpenRoutine: (routine) =>
+                              _openRoutine(routine, effectiveFemaleAvatar),
+                          onStartRoutine: (routine) =>
+                              _startRoutine(routine, effectiveFemaleAvatar),
+                          onCreateRoutine: _createRoutine,
+                          onOpenProfile: () =>
+                              ref.read(selectedTabProvider.notifier).state = 4,
                         ),
-                      ].take(3).toList(),
-                      onOpenRoutine: (routine) =>
-                          _openRoutine(routine, effectiveFemaleAvatar),
-                      onStartRoutine: (routine) =>
-                          _startRoutine(routine, effectiveFemaleAvatar),
-                      onCreateRoutine: () =>
-                          ref.read(selectedTabProvider.notifier).state = 1,
-                      onOpenProfile: () =>
-                          ref.read(selectedTabProvider.notifier).state = 4,
+                        1 => TrainingScreen(
+                          femaleAvatar: effectiveFemaleAvatar,
+                          onOpenRoutine: (routine) =>
+                              _openRoutine(routine, effectiveFemaleAvatar),
+                          onStartRoutine: (routine) =>
+                              _startRoutine(routine, effectiveFemaleAvatar),
+                          onCreateRoutine: _createRoutine,
+                        ),
+                        2 => const ProgressScreen(),
+                        3 => HistoryScreen(
+                          onStartTraining: () =>
+                              ref.read(selectedTabProvider.notifier).state = 1,
+                        ),
+                        _ => SettingsScreen(
+                          onReplay: widget.onReplay,
+                          onOpenHomePreview: () {
+                            if (!ref
+                                .read(userSettingsProvider)
+                                .homeCoachmarkSeen) {
+                              unawaited(
+                                ref
+                                    .read(userSettingsProvider.notifier)
+                                    .setHomeCoachmarkSeen(true),
+                              );
+                            }
+                            ref.read(selectedTabProvider.notifier).state = 0;
+                          },
+                        ),
+                      },
                     ),
-                    1 => TrainingScreen(
-                      femaleAvatar: effectiveFemaleAvatar,
-                      onOpenRoutine: (routine) =>
-                          _openRoutine(routine, effectiveFemaleAvatar),
-                      onStartRoutine: (routine) =>
-                          _startRoutine(routine, effectiveFemaleAvatar),
-                      onCreateRoutine: _createRoutine,
-                    ),
-                    2 => const ProgressScreen(),
-                    3 => HistoryScreen(
-                      onStartTraining: () =>
-                          ref.read(selectedTabProvider.notifier).state = 1,
-                    ),
-                    _ => SettingsScreen(
-                      onReplay: widget.onReplay,
-                      onOpenHomePreview: () =>
-                          ref.read(selectedTabProvider.notifier).state = 0,
-                    ),
-                  },
-                ),
-                if (session != null ||
-                    (selected == 0 && preview == HomePreview.workoutMinimized))
-                  _WorkoutPill(
-                    controller: session,
-                    onOpen: session == null
-                        ? null
-                        : () => _showWorkout(session, effectiveFemaleAvatar),
-                  ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    0,
-                    20,
-                    20 + MediaQuery.viewPaddingOf(context).bottom,
-                  ),
-                  child: Container(
-                    height: 72,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: p.card,
-                      border: Border.all(color: p.border),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: List.generate(GainsShell.labels.length, (
-                        index,
-                      ) {
-                        final active = index == selected;
-                        return Tooltip(
-                          message: GainsShell.labels[index],
-                          excludeFromSemantics: true,
-                          child: Semantics(
-                            selected: active,
-                            button: true,
-                            label: GainsShell.labels[index],
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () =>
-                                  ref.read(selectedTabProvider.notifier).state =
-                                      index,
-                              child: Container(
-                                width: 46,
-                                height: 46,
-                                decoration: BoxDecoration(
-                                  color: active
-                                      ? p.elevated
-                                      : Colors.transparent,
-                                  border: active
-                                      ? Border.all(color: p.primary)
-                                      : null,
+                    if (session != null ||
+                        (selected == 0 &&
+                            preview == HomePreview.workoutMinimized))
+                      _WorkoutPill(
+                        controller: session,
+                        onOpen: session == null
+                            ? null
+                            : () => _showWorkout(session, effectiveFemaleAvatar),
+                      ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        0,
+                        20,
+                        20 + MediaQuery.viewPaddingOf(context).bottom,
+                      ),
+                      child: Container(
+                        height: 72,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: p.card,
+                          border: Border.all(color: p.border),
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: List.generate(GainsShell.labels.length, (
+                            index,
+                          ) {
+                            final active = index == selected;
+                            final tabKey = switch (index) {
+                              1 => _trainTabKey,
+                              2 => _progressTabKey,
+                              _ => null,
+                            };
+                            return Tooltip(
+                              message: GainsShell.labels[index],
+                              excludeFromSemantics: true,
+                              child: Semantics(
+                                selected: active,
+                                button: true,
+                                label: GainsShell.labels[index],
+                                child: InkWell(
                                   borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Center(
-                                  child: HugeIcon(
-                                    icon: GainsShell.icons[index],
-                                    color: active ? p.primary : p.secondary,
-                                    size: 24,
+                                  onTap: () {
+                                    if (index == 1 &&
+                                        activeCoachmarkStep ==
+                                            _ShellCoachmarkStep.home) {
+                                      unawaited(
+                                        ref
+                                            .read(userSettingsProvider.notifier)
+                                            .setHomeCoachmarkSeen(true),
+                                      );
+                                    } else if (index == 2 &&
+                                        activeCoachmarkStep ==
+                                            _ShellCoachmarkStep.progress) {
+                                      unawaited(
+                                        ref
+                                            .read(userSettingsProvider.notifier)
+                                            .setProgressCoachmarkSeen(true),
+                                      );
+                                    }
+                                    ref
+                                            .read(selectedTabProvider.notifier)
+                                            .state =
+                                        index;
+                                  },
+                                  child: Container(
+                                    key: tabKey,
+                                    width: 46,
+                                    height: 46,
+                                    decoration: BoxDecoration(
+                                      color: active
+                                          ? p.elevated
+                                          : Colors.transparent,
+                                      border: active
+                                          ? Border.all(color: p.primary)
+                                          : null,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Center(
+                                      child: HugeIcon(
+                                        icon: GainsShell.icons[index],
+                                        color: active ? p.primary : p.secondary,
+                                        size: 24,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        );
-                      }),
+                            );
+                          }),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
+        if (activeCoachmarkStep != null &&
+            _measuredCoachmarkStep == activeCoachmarkStep &&
+            _coachmarkTargetRect != null)
+          Positioned.fill(
+            child: _buildCoachmarkOverlay(
+              activeCoachmarkStep,
+              _coachmarkTargetRect!,
+            ),
+          ),
+      ],
     );
   }
 }

@@ -127,7 +127,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final weightLog = ref.watch(visibleBodyWeightLogProvider);
     final records = ref.watch(personalRecordsProvider);
     final stats = ref.watch(workoutStatsProvider);
-    final profile = ref.watch(profileProvider) ?? UserProfile.demo;
+    final profile = ref.watch(profileProvider) ?? UserProfile.empty;
     final settings = ref.watch(userSettingsProvider);
     final unit = settings.weightUnit;
     final isEmpty = settings.previewEmptyData || (history.isEmpty && weightLog.isEmpty);
@@ -255,6 +255,13 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 6),
+                  HugeIcon(
+                    key: const Key('progress_attendance_chevron'),
+                    icon: HugeIcons.strokeRoundedArrowRight01,
+                    size: 16,
+                    color: context.gains.secondary,
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -278,39 +285,21 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Volumen de Entrenamiento',
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(
-                              fontSize: 16,
-                              height: 22 / 16,
-                              letterSpacing: -0.2,
-                              fontWeight: FontWeight.w500,
-                              color: context.gains.secondary,
-                            ),
-                          ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Volumen de Entrenamiento',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 22 / 16,
+                          letterSpacing: -0.2,
+                          fontWeight: FontWeight.w500,
+                          color: context.gains.secondary,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          formatVolume(volumeData.totalKg, unit),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'Space Mono',
-                            fontSize: 22,
-                            height: 28 / 22,
-                            fontWeight: FontWeight.bold,
-                            color: context.gains.text,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -321,6 +310,32 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                       _volumeMode = index;
                       _selectedBarIndex = null;
                     }),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      formatVolume(volumeData.totalKg, unit),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Space Mono',
+                        fontSize: 22,
+                        height: 28 / 22,
+                        fontWeight: FontWeight.bold,
+                        color: context.gains.text,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  HugeIcon(
+                    key: const Key('progress_volume_chevron'),
+                    icon: HugeIcons.strokeRoundedArrowRight01,
+                    size: 16,
+                    color: context.gains.secondary,
                   ),
                 ],
               ),
@@ -384,6 +399,8 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   const SizedBox(width: 8),
                   _TrendBadge(
                     deltaKg: weightSummary.monthlyDeltaKg,
+                    referenceKg: weightSummary.startKg,
+                    targetKg: weightSummary.targetKg,
                     unit: unit,
                   ),
                 ],
@@ -420,10 +437,10 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final asc = [...log]..sort((a, b) => a.date.compareTo(b.date));
     final recent = asc.length > 4 ? asc.sublist(asc.length - 4) : asc;
     return [
-      for (var i = 0; i < recent.length; i++)
+      for (final entry in recent)
         WeightChartPoint(
-          label: 'Sem ${i + 1}',
-          weightKg: recent[i].weightKg,
+          label: formatShortDayMonth(entry.date),
+          weightKg: entry.weightKg,
         ),
     ];
   }
@@ -568,18 +585,27 @@ class _MonthlyHeatmapGrid extends StatelessWidget {
 class _TrendBadge extends StatelessWidget {
   const _TrendBadge({
     required this.deltaKg,
+    required this.referenceKg,
+    required this.targetKg,
     required this.unit,
   });
 
   final double deltaKg;
+  final double referenceKg;
+  final double targetKg;
   final WeightUnit unit;
 
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    final improving = deltaKg <= 0;
+    final improving = isWeightDeltaImproving(
+      deltaKg: deltaKg,
+      referenceKg: referenceKg,
+      targetKg: targetKg,
+    );
     final accent = improving ? p.success : p.secondary;
     return Container(
+      key: const Key('progress_weight_trend_badge'),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: accent.withValues(alpha: .15),
@@ -589,7 +615,7 @@ class _TrendBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           HugeIcon(
-            icon: improving
+            icon: deltaKg <= 0
                 ? HugeIcons.strokeRoundedChartDown
                 : HugeIcons.strokeRoundedChartUp,
             size: 14,
@@ -775,6 +801,13 @@ class _ProgressEmptyView extends StatelessWidget {
                       color: progressMutedColor(context),
                     ),
                   ),
+                  const SizedBox(width: 6),
+                  HugeIcon(
+                    key: const Key('progress_attendance_chevron'),
+                    icon: HugeIcons.strokeRoundedArrowRight01,
+                    size: 16,
+                    color: p.secondary,
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -821,9 +854,22 @@ class _ProgressEmptyView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Volumen Semanal',
-                style: Theme.of(context).textTheme.titleMedium,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Volumen Semanal',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  HugeIcon(
+                    key: const Key('progress_volume_chevron'),
+                    icon: HugeIcons.strokeRoundedArrowRight01,
+                    size: 16,
+                    color: p.secondary,
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               Text(

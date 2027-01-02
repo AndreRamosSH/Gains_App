@@ -80,9 +80,18 @@ void main() {
       );
       expect(formatSessionDuration(const Duration(minutes: 45)), '45 min');
       expect(formatSessionDuration(const Duration(seconds: 30)), '<1 min');
-      expect(formatSessionSets(1), '1 set');
-      expect(formatSessionSets(12), '12 sets');
+      expect(formatSessionSets(1), '1 serie');
+      expect(formatSessionSets(12), '12 series');
       expect(inferSessionBadge(_sampleSession()), 'ESPALDA');
+      expect(
+        inferSessionBadge(
+          _sampleSession(
+            routineId: 'demo-cardio',
+            routineName: 'Rutina de Cardio',
+          ),
+        ),
+        'CARDIO',
+      );
       expect(
         inferSessionBadge(
           _sampleSession(
@@ -124,7 +133,7 @@ void main() {
     expect(find.text(demoSessions.first.routineName), findsWidgets);
     expect(find.text('PR'), findsWidgets);
     expect(find.textContaining('kg'), findsWidgets);
-    expect(find.textContaining('sets'), findsWidgets);
+    expect(find.textContaining('series'), findsWidgets);
   });
 
   testWidgets('abre Modal HistoryDetail con resumen, PR y notas', (
@@ -151,7 +160,7 @@ void main() {
     expect(find.text('ESPALDA'), findsOneWidget);
     expect(find.text('45 min'), findsOneWidget);
     expect(find.text('4,250 kg'), findsOneWidget);
-    expect(find.text('12 sets'), findsOneWidget);
+    expect(find.text('12 series'), findsOneWidget);
 
     await tester.tap(find.text('Rutina de Espalda y Bíceps'));
     await tester.pumpAndSettle();
@@ -321,4 +330,79 @@ void main() {
     expect(find.text('Eliminar registro'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'HistoryDetail muestra solo ejercicios con series completadas > 0 (y fallback si todos tienen 0)',
+    (tester) async {
+      setViewport(tester, const Size(393, 852));
+      final partialSession = WorkoutSummary(
+        routineId: 'custom-chest',
+        routineName: 'Pecho y Tríceps',
+        completedAt: DateTime(2027, 1, 2, 18, 0),
+        duration: const Duration(minutes: 30),
+        completedSets: 3,
+        totalSets: 6,
+        volume: 1440,
+        exercises: const [
+          WorkoutSummaryExercise(
+            id: 'pectorals/barbell-bench-press',
+            name: 'Press de banca con barra',
+            completedSets: 3,
+            volume: 1440,
+          ),
+          WorkoutSummaryExercise(
+            id: 'triceps/cable-pushdown',
+            name: 'Extensión de tríceps en polea',
+            completedSets: 0,
+            volume: 0,
+          ),
+        ],
+      );
+      final zeroSession = WorkoutSummary(
+        routineId: 'custom-zero',
+        routineName: 'Sesión Exploratoria',
+        completedAt: DateTime(2027, 1, 1, 10, 0),
+        duration: const Duration(minutes: 5),
+        completedSets: 0,
+        totalSets: 3,
+        volume: 0,
+        exercises: const [
+          WorkoutSummaryExercise(
+            id: 'abs/plank',
+            name: 'Plancha abdominal',
+            completedSets: 0,
+            volume: 0,
+          ),
+        ],
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          workoutHistoryProvider.overrideWith(
+            (ref) => WorkoutHistoryStore(initial: [partialSession, zeroSession]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        _wrapApp(container: container, child: const HistoryScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      // Sesión parcial: solo muestra Press de banca (completedSets > 0).
+      await tester.tap(find.text('Pecho y Tríceps'));
+      await tester.pumpAndSettle();
+      expect(find.text('Press de banca con barra'), findsOneWidget);
+      expect(find.text('Extensión de tríceps en polea'), findsNothing);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+
+      // Sesión con 0 series en todos los ejercicios: fallback muestra todos.
+      await tester.tap(find.text('Sesión Exploratoria'));
+      await tester.pumpAndSettle();
+      expect(find.text('Plancha abdominal'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

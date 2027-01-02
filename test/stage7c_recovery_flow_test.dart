@@ -95,6 +95,12 @@ Future<void> _unmountApp(WidgetTester tester) async {
 Future<void> _startSessionDismissCoachmarkAndCompleteSet1(
   WidgetTester tester,
 ) async {
+  final skipHomeCoachmark = find.byKey(const ValueKey('home-coachmark-skip'));
+  if (skipHomeCoachmark.evaluate().isNotEmpty) {
+    await tester.tap(skipHomeCoachmark);
+    await tester.pumpAndSettle();
+  }
+
   final startButton = find.byTooltip('Iniciar entrenamiento').first;
   await tester.ensureVisible(startButton);
   await tester.pumpAndSettle();
