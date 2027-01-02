@@ -265,20 +265,24 @@ void main() {
       await tester.pumpWidget(_wrapProgress());
       await tester.pumpAndSettle();
 
-      // 1. Card Asistencia: el badge de racha debe alinearse al borde derecho.
+      // 1. Card Asistencia: el chevron se alinea al borde derecho junto al badge de racha.
       final attendanceCardRect = tester.getRect(
         find.byKey(const Key('progress_attendance_card')),
+      );
+      final attendanceChevronRect = tester.getRect(
+        find.byKey(const Key('progress_attendance_chevron')),
       );
       final streakBadgeRect = tester.getRect(
         find.byKey(const Key('progress_streak_badge')),
       );
       expect(
-        streakBadgeRect.right,
+        attendanceChevronRect.right,
         closeTo(attendanceCardRect.right - 17.0, 1.0),
       );
+      expect(streakBadgeRect.right, lessThanOrEqualTo(attendanceChevronRect.left));
       expect(streakBadgeRect.left, greaterThan(attendanceCardRect.center.dx));
 
-      // 2. Card Volumen: el título cabe completo en 1 línea junto al toggle.
+      // 2. Card Volumen: el título cabe completo en 1 línea junto al toggle y tiene chevron.
       final volumeTitleFinder = find.text('Volumen de Entrenamiento');
       await tester.scrollUntilVisible(
         volumeTitleFinder,
@@ -297,9 +301,16 @@ void main() {
 
       final titleRect = tester.getRect(volumeTitleFinder);
       final toggleRect = tester.getRect(find.byType(SegmentedPeriodToggle));
+      final volumeChevronRect = tester.getRect(
+        find.byKey(const Key('progress_volume_chevron')),
+      );
       expect(titleRect.height, inInclusiveRange(19.0, 24.0));
       expect(titleRect.right, lessThanOrEqualTo(toggleRect.left));
       expect(toggleRect.right, closeTo(volumeCardRect.right - 17.0, 1.0));
+      expect(
+        volumeChevronRect.right,
+        closeTo(volumeCardRect.right - 17.0, 1.0),
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -453,6 +464,252 @@ void main() {
       expect(find.text('Press de Banca'), findsOneWidget);
       expect(find.byTooltip('Cerrar'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'permite borrar pesaje corporal y reemplaza nota de onboarding el mismo día',
+    (tester) async {
+      final today = DateTime.now();
+      final initialEntry = BodyWeightEntry(
+        id: 'bw-onboarding',
+        date: DateTime(today.year, today.month, today.day, 8, 0),
+        weightKg: 78.0,
+        note: 'Peso inicial (Onboarding)',
+      );
+      final olderEntry = BodyWeightEntry(
+        id: 'bw-prev',
+        date: today.subtract(const Duration(days: 7)),
+        weightKg: 79.0,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          profileProvider.overrideWith((_) => ProfileStore(UserProfile.demo)),
+          bodyWeightLogProvider.overrideWith(
+            (_) => BodyWeightLogStore(initial: [initialEntry, olderEntry]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: GainsTheme.light,
+            home: const BodyWeightStatsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Registrar peso hoy reemplaza el registro del día SIN conservar la nota de onboarding.
+      await _scrollAndTap(tester, find.text('Registrar peso hoy'));
+      expect(
+        find.text('Se guardará en tu dispositivo y actualizará tu tendencia.'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byKey(const Key('body_weight_input')), '77.2');
+      await tester.tap(find.text('Guardar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Peso inicial (Onboarding)'), findsNothing);
+      expect(find.text('77.2 kg'), findsWidgets);
+      expect(container.read(bodyWeightLogProvider).first.note, isNull);
+
+      // Borrar pesaje con confirmación danger.
+      final deleteButton = find.byKey(const Key('delete_weight_bw-prev'));
+      await _scrollAndTap(tester, deleteButton);
+      expect(
+        find.byKey(const ValueKey('delete-weight-confirm-dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(container.read(bodyWeightLogProvider), hasLength(2));
+
+      await _scrollAndTap(tester, deleteButton);
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+      expect(container.read(bodyWeightLogProvider), hasLength(1));
+      expect(
+        container.read(bodyWeightLogProvider).any((e) => e.id == 'bw-prev'),
+        isFalse,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'muestra tendencia en verde cuando la meta es subir peso (volumen muscular)',
+    (tester) async {
+      final now = DateTime.now();
+      const bulkProfile = UserProfile(
+        name: 'Camila',
+        avatar: 'Femenino',
+        age: 25,
+        heightCm: 168,
+        weightKg: 67.0,
+        targetWeightKg: 72.0,
+        trainingDays: 4,
+      );
+      final log = [
+        BodyWeightEntry(
+          id: 'bw-2',
+          date: now,
+          weightKg: 67.0,
+        ),
+        BodyWeightEntry(
+          id: 'bw-1',
+          date: now.subtract(const Duration(days: 14)),
+          weightKg: 65.0,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        _wrapProgress(
+          overrides: [
+            profileProvider.overrideWith((_) => ProfileStore(bulkProfile)),
+            bodyWeightLogProvider.overrideWith(
+              (_) => BodyWeightLogStore(initial: log),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('progress_weight_trend_badge')),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      final badgeText = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('progress_weight_trend_badge')),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(badgeText.style?.color, GainsPalette.light.success);
+
+      // Eje X usa fechas reales (formatShortDayMonth) y no 'Sem 1..4' falsos.
+      expect(find.text(formatShortDayMonth(now)), findsOneWidget);
+
+      // En BodyWeightStatsScreen el delta +2 kg también se pinta en verde.
+      await tester.tap(find.byKey(const Key('progress_bodyweight_card')));
+      await tester.pumpAndSettle();
+      final rowDeltaText = tester.widget<Text>(find.text('+2 kg'));
+      expect(rowDeltaText.style?.color, GainsPalette.light.success);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AttendanceStatsScreen muestra todas las sesiones del mismo día y abre el detalle de cada una',
+    (tester) async {
+      final now = DateTime.now();
+      final morning = WorkoutSummary(
+        id: 'ws-morning',
+        routineName: 'Cardio Matutino',
+        duration: const Duration(minutes: 25),
+        completedSets: 4,
+        volume: 0,
+        completedAt: DateTime(now.year, now.month, now.day, 8, 0),
+        exercises: const [
+          WorkoutSummaryExercise(
+            id: 'cardio/run',
+            name: 'Carrera en cinta',
+            completedSets: 4,
+            volume: 0,
+          ),
+        ],
+      );
+      final evening = WorkoutSummary(
+        id: 'ws-evening',
+        routineName: 'Fuerza Vespertina',
+        duration: const Duration(minutes: 50),
+        completedSets: 10,
+        volume: 4200,
+        completedAt: DateTime(now.year, now.month, now.day, 19, 0),
+        exercises: const [
+          WorkoutSummaryExercise(
+            id: 'pectorals/barbell-bench-press',
+            name: 'Press de banca con barra',
+            completedSets: 4,
+            volume: 2400,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            workoutHistoryProvider.overrideWith(
+              (_) => WorkoutHistoryStore(initial: [evening, morning]),
+            ),
+          ],
+          child: MaterialApp(
+            theme: GainsTheme.light,
+            home: const AttendanceStatsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.textContaining('Cardio Matutino'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Fuerza Vespertina'), findsOneWidget);
+      expect(find.textContaining('Cardio Matutino'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Cardio Matutino'));
+      await tester.pumpAndSettle();
+      expect(find.text('Carrera en cinta'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.textContaining('Fuerza Vespertina'));
+      await tester.pumpAndSettle();
+      expect(find.text('Press de banca con barra'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'buildVolumeRangeData ubica el día 2 de enero en Sem 1 y no en Sem 4',
+    () {
+      final jan2 = DateTime(2027, 1, 2, 11, 0);
+      final session = WorkoutSummary(
+        id: 'ws-jan2',
+        routineName: 'Empuje Enero',
+        duration: const Duration(minutes: 40),
+        completedSets: 6,
+        volume: 2400,
+        completedAt: jan2,
+        exercises: const [],
+      );
+
+      final result = buildVolumeRangeData(
+        [session],
+        VolumeRange.month,
+        now: jan2,
+      );
+
+      expect(result.heading, 'VOLUMEN TOTAL (ENERO)');
+      expect(result.bars, hasLength(4));
+      expect(result.bars[0].label, 'Sem 1');
+      expect(result.bars[0].value, 2400);
+      expect(result.bars[0].isHighlighted, isTrue);
+      expect(result.bars[1].value, 0);
+      expect(result.bars[2].value, 0);
+      expect(result.bars[3].label, 'Sem 4');
+      expect(result.bars[3].value, 0);
     },
   );
 }

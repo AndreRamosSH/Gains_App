@@ -8,6 +8,7 @@ import 'package:hugeicons/hugeicons.dart';
 
 import '../../../core/media/exercise_media_config.dart';
 import '../../../design_system/exercise_media_view.dart';
+import '../../../design_system/gains_coachmark.dart';
 import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../../design_system/load_graphic.dart';
@@ -99,9 +100,11 @@ class WorkoutScreen extends StatelessWidget {
     return Consumer(
       builder: (context, ref, _) {
         final settings = ref.watch(userSettingsProvider);
-        final streakWeeks = ref.watch(
-          workoutStatsProvider.select((s) => s.currentStreakWeeks),
-        );
+        final streakWeeks = settings.previewEmptyData
+            ? null
+            : ref.watch(
+                workoutStatsProvider.select((s) => s.currentStreakWeeks),
+              );
         final seen = showCoachmark == null
             ? ref.watch(workoutCoachmarkSeenProvider)
             : true;
@@ -131,6 +134,12 @@ Color _mutedTextColor(BuildContext context) {
 String _duration(Duration value) {
   final total = math.max(0, value.inSeconds);
   return '${(total ~/ 60).toString().padLeft(2, '0')}:${(total % 60).toString().padLeft(2, '0')}';
+}
+
+String _summaryDurationLabel(Duration duration) {
+  final minutes = duration.inMinutes;
+  if (minutes < 1) return '<1 min';
+  return '$minutes min';
 }
 
 String _shortSpanishDate(DateTime date) {
@@ -231,27 +240,9 @@ class _WorkoutActiveScreenState extends State<_WorkoutActiveScreen>
   }
 
   void _measureTarget() {
-    final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
-    final targetBox =
-        _segmentedKey.currentContext?.findRenderObject() as RenderBox?;
-    if (stackBox == null ||
-        targetBox == null ||
-        !stackBox.hasSize ||
-        !targetBox.hasSize) {
-      return;
-    }
-    final topLeft = stackBox.globalToLocal(
-      targetBox.localToGlobal(Offset.zero),
-    );
-    final nextRect = topLeft & targetBox.size;
-    final previous = _targetRect;
-    final changed =
-        previous == null ||
-        (previous.left - nextRect.left).abs() > 0.5 ||
-        (previous.top - nextRect.top).abs() > 0.5 ||
-        (previous.width - nextRect.width).abs() > 0.5 ||
-        (previous.height - nextRect.height).abs() > 0.5;
-    if (changed) {
+    final nextRect = measureCoachmarkTarget(_segmentedKey, _stackKey);
+    if (nextRect == null) return;
+    if (coachmarkRectChanged(_targetRect, nextRect)) {
       setState(() => _targetRect = nextRect);
     }
   }
@@ -272,16 +263,24 @@ class _WorkoutActiveScreenState extends State<_WorkoutActiveScreen>
   }
 
   Future<void> _finish(BuildContext context) async {
+    final allCompleted = widget.controller.allCompleted;
     final confirmed = await showGainsConfirmDialog(
       context,
       dialogKey: const ValueKey('workout-finish-dialog'),
-      title: '¿Terminar entrenamiento antes?',
-      message:
-          'Tu progreso registrado hasta ahora se guardará en el resumen de la sesión.',
-      confirmLabel: 'Terminar',
+      title: allCompleted
+          ? '¿Finalizar entrenamiento?'
+          : '¿Terminar entrenamiento antes?',
+      message: allCompleted
+          ? 'Completaste todas las series. Revisa el resumen para guardarlo en tu historial.'
+          : 'Tu progreso registrado hasta ahora se guardará en el resumen de la sesión.',
+      confirmLabel: allCompleted ? 'Finalizar' : 'Terminar',
       cancelLabel: 'Cancelar',
-      variant: GainsConfirmVariant.danger,
-      icon: HugeIcons.strokeRoundedAlert02,
+      variant: allCompleted
+          ? GainsConfirmVariant.primary
+          : GainsConfirmVariant.danger,
+      icon: allCompleted
+          ? HugeIcons.strokeRoundedCheckmarkCircle02
+          : HugeIcons.strokeRoundedAlert02,
     );
     if (confirmed) widget.controller.finish();
   }
@@ -436,6 +435,33 @@ class _WorkoutActiveScreenState extends State<_WorkoutActiveScreen>
                                 _SetsPanel(
                                   controller: controller,
                                   weightUnit: widget.weightUnit,
+                                  onRemove: (index) {
+                                    final exIndex = controller.exerciseIndex;
+                                    final removed = current.sets[index];
+                                    if (!controller.removeSet(index)) return;
+                                    final messenger = ScaffoldMessenger.of(
+                                      context,
+                                    );
+                                    messenger.hideCurrentSnackBar();
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        duration: const Duration(seconds: 4),
+                                        content: Text(
+                                          'Serie ${index + 1} eliminada',
+                                        ),
+                                        action: SnackBarAction(
+                                          label: 'Deshacer',
+                                          onPressed: () {
+                                            controller.insertSet(
+                                              index,
+                                              removed,
+                                              exerciseIndex: exIndex,
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    );
+                                  },
                                   onComplete: (index) {
                                     final wasCompleted =
                                         current.sets[index].completed;
@@ -547,12 +573,13 @@ class _ExercisePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final exercise = controller.current.exercise;
     final pending =
         controller.current.sets.where((s) => !s.completed).firstOrNull ??
         controller.current.sets.last;
     final record = exercise.previousWeight;
-    final isPr = record != null && pending.weight >= record;
+    final isPr = record != null && pending.weight > record;
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -684,7 +711,7 @@ class _ExercisePanel extends StatelessWidget {
                     height: 148,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: isDark ? const Color(0xffedf2f7) : Colors.white,
                       border: Border.all(color: p.border),
                       borderRadius: BorderRadius.circular(24),
                     ),
@@ -942,6 +969,7 @@ class _IconButton extends StatelessWidget {
 
 class _SmallButton extends StatelessWidget {
   const _SmallButton({
+    super.key,
     required this.label,
     this.onTap,
     this.icon,
@@ -950,7 +978,9 @@ class _SmallButton extends StatelessWidget {
     this.foreground,
     this.height = 48,
     this.radius = 12,
+    this.horizontalPadding = 14,
     this.spread = false,
+    this.fitText = false,
   });
   final String label;
   final VoidCallback? onTap;
@@ -959,54 +989,74 @@ class _SmallButton extends StatelessWidget {
   final Color? color, foreground;
   final double height;
   final double radius;
+  final double horizontalPadding;
   final bool spread;
+  final bool fitText;
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final enabled = onTap != null;
     final hasBorder = color == null || color == p.card || color == p.elevated;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(radius),
-      child: Container(
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: color ?? p.elevated,
-          border: Border.all(color: hasBorder ? p.border : Colors.transparent),
+    final textWidget = Text(
+      label,
+      maxLines: 1,
+      overflow: fitText ? TextOverflow.visible : TextOverflow.ellipsis,
+      textAlign: spread ? TextAlign.left : TextAlign.center,
+      style: TextStyle(
+        color: foreground ?? p.text,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(radius),
-        ),
-        child: Row(
-          mainAxisSize: spread ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: spread
-              ? MainAxisAlignment.spaceBetween
-              : MainAxisAlignment.center,
-          children: [
-            if (leadingIcon != null) ...[
-              HugeIcon(
-                icon: leadingIcon!,
-                color: foreground ?? p.text,
-                size: 18,
+          child: Container(
+            height: height,
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            decoration: BoxDecoration(
+              color: color ?? p.elevated,
+              border: Border.all(
+                color: hasBorder ? p.border : Colors.transparent,
               ),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: spread ? TextAlign.left : TextAlign.center,
-                style: TextStyle(
-                  color: foreground ?? p.text,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              borderRadius: BorderRadius.circular(radius),
             ),
-            if (icon != null) ...[
-              const SizedBox(width: 6),
-              HugeIcon(icon: icon!, color: foreground ?? p.secondary, size: 20),
-            ],
-          ],
+            child: Row(
+              mainAxisSize: spread ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: spread
+                  ? MainAxisAlignment.spaceBetween
+                  : MainAxisAlignment.center,
+              children: [
+                if (leadingIcon != null) ...[
+                  HugeIcon(
+                    icon: leadingIcon!,
+                    color: foreground ?? p.text,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: fitText
+                      ? FittedBox(fit: BoxFit.scaleDown, child: textWidget)
+                      : textWidget,
+                ),
+                if (icon != null) ...[
+                  const SizedBox(width: 6),
+                  HugeIcon(
+                    icon: icon!,
+                    color: foreground ?? p.secondary,
+                    size: 20,
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -1018,148 +1068,195 @@ class _SetsPanel extends StatelessWidget {
     required this.controller,
     required this.weightUnit,
     required this.onComplete,
+    required this.onRemove,
   });
   final WorkoutSessionController controller;
   final WeightUnit weightUnit;
   final ValueChanged<int> onComplete;
+  final ValueChanged<int> onRemove;
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
     final muted = _mutedTextColor(context);
+    final sets = controller.current.sets;
+    final canRemove = sets.length > 1;
     return _Card(
       child: Column(
         children: [
           Row(
             children: [
-              const _Header('SERIE', flex: 1),
+              SizedBox(
+                width: 28,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'SERIE',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: p.secondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: .4,
+                    ),
+                  ),
+                ),
+              ),
               const _Header('PREVIO', flex: 2),
               _Header(weightUnit.label.toUpperCase(), flex: 2),
               const _Header('REPS', flex: 2),
-              const SizedBox(width: 40),
+              const SizedBox(width: 36),
+              if (canRemove) const SizedBox(width: 32),
             ],
           ),
           const SizedBox(height: 12),
-          for (var i = 0; i < controller.current.sets.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${i + 1}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Space Mono',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: p.secondary,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      controller.current.exercise.previousWeight == null
-                          ? '—'
-                          : '${formatWeight(controller.current.exercise.previousWeight!, weightUnit, decimals: 0)} × ${controller.current.exercise.reps}',
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 12,
-                        decoration: controller.current.sets[i].completed
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: AnimatedOpacity(
-                        opacity: controller.current.sets[i].completed
-                            ? 0.55
-                            : 1,
-                        duration: const Duration(milliseconds: 180),
-                        child: _SetInput(
-                          key: ValueKey(
-                            'weight-${controller.exerciseIndex}-$i-${controller.current.sets[i].revision}-${weightUnit.name}',
-                          ),
-                          value: formatWeightValue(
-                            controller.current.sets[i].weight,
-                            weightUnit,
-                            decimals: 1,
-                            trimTrailingZero: false,
-                          ),
-                          label: 'Peso serie ${i + 1} (${weightUnit.label})',
-                          isValid: controller.current.sets[i].weightValid,
-                          onChanged: (value) => controller.editWeightInput(
-                            i,
-                            value,
-                            unit: weightUnit,
+          for (var i = 0; i < sets.length; i++) ...[
+            Builder(
+              builder: (context) {
+                final set = sets[i];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        child: Text(
+                          '${i + 1}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Space Mono',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: p.secondary,
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      child: AnimatedOpacity(
-                        opacity: controller.current.sets[i].completed
-                            ? 0.55
-                            : 1,
-                        duration: const Duration(milliseconds: 180),
-                        child: _SetInput(
-                          key: ValueKey('reps-${controller.exerciseIndex}-$i'),
-                          value: '${controller.current.sets[i].reps}',
-                          label: 'Repeticiones serie ${i + 1}',
-                          isValid: controller.current.sets[i].repsValid,
-                          onChanged: (value) =>
-                              controller.editRepsInput(i, value),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          controller.current.exercise.previousWeight == null
+                              ? '—'
+                              : '${formatWeight(controller.current.exercise.previousWeight!, weightUnit, decimals: 0)} × ${controller.current.exercise.reps}',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 12,
+                            decoration: set.completed
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  Tooltip(
-                    message: controller.current.sets[i].completed
-                        ? 'Desmarcar serie ${i + 1}'
-                        : 'Completar serie ${i + 1}',
-                    child: InkWell(
-                      onTap: () => onComplete(i),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: controller.current.sets[i].completed
-                              ? p.success
-                              : p.elevated,
-                          border: Border.all(
-                            color: controller.current.sets[i].completed
-                                ? p.success
-                                : p.border,
+                      Expanded(
+                        flex: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: AnimatedOpacity(
+                            opacity: set.completed ? 0.55 : 1,
+                            duration: const Duration(milliseconds: 180),
+                            child: _SetInput(
+                              key: ValueKey(
+                                'weight-${controller.exerciseIndex}-${set.id}-${set.revision}-${weightUnit.name}',
+                              ),
+                              value: formatWeightValue(
+                                set.weight,
+                                weightUnit,
+                                decimals: 1,
+                                trimTrailingZero: false,
+                              ),
+                              label:
+                                  'Peso serie ${i + 1} (${weightUnit.label})',
+                              isValid: set.weightValid,
+                              onChanged: (value) => controller.editWeightInput(
+                                i,
+                                value,
+                                unit: weightUnit,
+                              ),
+                            ),
                           ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: AnimatedOpacity(
+                            opacity: set.completed ? 0.55 : 1,
+                            duration: const Duration(milliseconds: 180),
+                            child: _SetInput(
+                              key: ValueKey(
+                                'reps-${controller.exerciseIndex}-${set.id}-${set.revision}',
+                              ),
+                              value: '${set.reps}',
+                              label: 'Repeticiones serie ${i + 1}',
+                              isValid: set.repsValid,
+                              allowDecimal: false,
+                              onChanged: (value) =>
+                                  controller.editRepsInput(i, value),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Tooltip(
+                        message: set.completed
+                            ? 'Desmarcar serie ${i + 1}'
+                            : 'Completar serie ${i + 1}',
+                        child: InkWell(
+                          onTap: () => onComplete(i),
                           borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Center(
-                          child: HugeIcon(
-                            icon: HugeIcons.strokeRoundedCheck,
-                            color: controller.current.sets[i].completed
-                                ? Colors.white
-                                : muted,
-                            size: 20,
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: set.completed ? p.success : p.elevated,
+                              border: Border.all(
+                                color: set.completed ? p.success : p.border,
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Center(
+                              child: HugeIcon(
+                                icon: HugeIcons.strokeRoundedCheck,
+                                color: set.completed ? Colors.white : muted,
+                                size: 18,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      if (canRemove) ...[
+                        const SizedBox(width: 4),
+                        Tooltip(
+                          message: 'Eliminar serie',
+                          child: Semantics(
+                            button: true,
+                            label: 'Eliminar serie ${i + 1}',
+                            child: InkWell(
+                              key: ValueKey('remove-set-$i'),
+                              onTap: () => onRemove(i),
+                              borderRadius: BorderRadius.circular(8),
+                              child: SizedBox(
+                                width: 28,
+                                height: 36,
+                                child: Center(
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedCancel01,
+                                    color: muted,
+                                    size: 16,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
+          ],
           const SizedBox(height: 6),
           _DashedAddSetButton(onTap: controller.addSet),
         ],
@@ -1244,6 +1341,8 @@ class _Header extends StatelessWidget {
     flex: flex,
     child: Text(
       text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center,
       style: TextStyle(
         color: context.gains.secondary,
@@ -1262,10 +1361,12 @@ class _SetInput extends StatelessWidget {
     required this.label,
     required this.onChanged,
     this.isValid = true,
+    this.allowDecimal = true,
   });
   final String value, label;
   final ValueChanged<String> onChanged;
   final bool isValid;
+  final bool allowDecimal;
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
@@ -1279,9 +1380,13 @@ class _SetInput extends StatelessWidget {
           initialValue: value,
           onChanged: onChanged,
           textAlign: TextAlign.center,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          keyboardType: allowDecimal
+              ? const TextInputType.numberWithOptions(decimal: true)
+              : TextInputType.number,
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+            FilteringTextInputFormatter.allow(
+              allowDecimal ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
+            ),
           ],
           style: TextStyle(
             fontFamily: 'Space Mono',
@@ -1474,8 +1579,11 @@ class _RestOverlayState extends State<_RestOverlay> {
                 Row(
                   children: [
                     Expanded(
+                      flex: 4,
                       child: _SmallButton(
                         label: 'Minimizar',
+                        horizontalPadding: 10,
+                        fitText: true,
                         onTap: () {
                           closed = true;
                           widget.onClose();
@@ -1484,9 +1592,11 @@ class _RestOverlayState extends State<_RestOverlay> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      flex: 2,
+                      flex: 5,
                       child: _SmallButton(
                         label: 'Omitir descanso',
+                        horizontalPadding: 10,
+                        fitText: true,
                         color: p.primary,
                         foreground: Colors.white,
                         onTap: widget.controller.skipRest,
@@ -1524,9 +1634,30 @@ class _WorkoutSummaryScreen extends StatefulWidget {
 
 class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
   bool expanded = false;
+  bool _discardDialogOpen = false;
 
   String get volumeLabel =>
       formatVolume(widget.summary.volume, widget.weightUnit);
+
+  Future<void> _confirmDiscard() async {
+    if (_discardDialogOpen || !mounted) return;
+    _discardDialogOpen = true;
+    try {
+      final discard = await showGainsConfirmDialog(
+        context,
+        dialogKey: const ValueKey('workout-discard-dialog'),
+        title: '¿Descartar entrenamiento?',
+        message: 'Se perderá el progreso de esta sesión.',
+        confirmLabel: 'Descartar',
+        cancelLabel: 'Cancelar',
+        variant: GainsConfirmVariant.danger,
+        icon: HugeIcons.strokeRoundedDelete01,
+      );
+      if (discard && mounted) widget.onDiscard();
+    } finally {
+      _discardDialogOpen = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1534,450 +1665,475 @@ class _WorkoutSummaryScreenState extends State<_WorkoutSummaryScreen> {
     final muted = _mutedTextColor(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final summary = widget.summary;
+    final hasCompletedSets = summary.completedSets > 0;
+    final effectiveStreak = widget.streakWeeks == null
+        ? null
+        : (hasCompletedSets
+              ? math.max(1, widget.streakWeeks!)
+              : widget.streakWeeks!);
     final done = summary.exercises.where((e) => e.completedSets > 0).toList();
     final completedAt = summary.completedAt;
-    return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 393),
-          child: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '¡Entreno Finalizado!',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          _IconButton(
-                            label: 'Descartar entrenamiento',
-                            icon: HugeIcons.strokeRoundedDelete01,
-                            foreground: const Color(0xffdc2626),
-                            background: const Color(0x1fdc2626),
-                            onTap: () async {
-                              final discard = await showGainsConfirmDialog(
-                                context,
-                                dialogKey: const ValueKey(
-                                  'workout-discard-dialog',
-                                ),
-                                title: '¿Descartar entrenamiento?',
-                                message:
-                                    'Se perderá el progreso de esta sesión.',
-                                confirmLabel: 'Descartar',
-                                cancelLabel: 'Cancelar',
-                                variant: GainsConfirmVariant.danger,
-                                icon: HugeIcons.strokeRoundedDelete01,
-                              );
-                              if (discard) widget.onDiscard();
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      _Card(
-                        child: Column(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _confirmDiscard();
+        }
+      },
+      child: Scaffold(
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 393),
+            child: SafeArea(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                      children: [
+                        Row(
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Flexible(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: p.gold.withValues(alpha: .12),
-                                      border: Border.all(color: p.gold),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        HugeIcon(
-                                          icon: HugeIcons.strokeRoundedFire02,
-                                          size: 13,
-                                          color: p.gold,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            'ENTRENAMIENTO COMPLETADO',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: p.gold,
-                                              fontSize: 10,
-                                              fontFamily: 'Space Mono',
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                if (completedAt != null) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '${_shortSpanishDate(completedAt)} · GAINS',
-                                    style: TextStyle(
-                                      color: muted,
-                                      fontSize: 10,
-                                      fontFamily: 'Space Mono',
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            SizedBox(
-                              height: 180,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Container(
-                                    width: 145,
-                                    height: 145,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: p.primary.withValues(alpha: .08),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: p.primary.withValues(
-                                            alpha: .12,
-                                          ),
-                                          blurRadius: 35,
-                                          spreadRadius: 10,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (widget.femaleAvatar)
-                                    Image.asset(
-                                      'assets/figma/cat_female_victory.png',
-                                      height: 180,
-                                      width: 180,
-                                      fit: BoxFit.contain,
-                                    )
-                                  else ...[
-                                    Image.asset(
-                                      'assets/figma/cat_male_victory_base.png',
-                                      height: 180,
-                                      width: 180,
-                                      fit: BoxFit.contain,
-                                    ),
-                                    Image.asset(
-                                      'assets/figma/cat_male_victory_overlay.png',
-                                      height: 180,
-                                      width: 180,
-                                      fit: BoxFit.contain,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            Text(
-                              summary.routineName.toUpperCase(),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'Space Mono',
-                                fontWeight: FontWeight.bold,
-                                fontSize: 11,
-                                color: p.primary,
-                                letterSpacing: .6,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 4),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                volumeLabel,
-                                style: TextStyle(
-                                  fontFamily: 'Space Mono',
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.text,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _SummaryMetric(
-                                    value: '${summary.duration.inMinutes} min',
-                                    label: 'DURACIÓN',
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _SummaryMetric(
-                                    value: '${summary.completedSets}',
-                                    label: 'SERIES',
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _SummaryMetric(
-                                    value: '${done.length}',
-                                    label: 'EJERCICIOS',
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _Card(
-                        child: Row(
-                          children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedFire02,
-                              color: p.gold,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Racha',
-                                style: TextStyle(
-                                  color: p.text,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                '¡Entreno Finalizado!',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleLarge,
                               ),
                             ),
-                            Text(
-                              widget.streakWeeks != null &&
-                                      widget.streakWeeks! > 0
-                                  ? '${widget.streakWeeks} sem'
-                                  : '—',
-                              style: TextStyle(
-                                color:
-                                    widget.streakWeeks != null &&
-                                        widget.streakWeeks! > 0
-                                    ? p.text
-                                    : p.secondary,
-                                fontFamily: 'Space Mono',
-                                fontWeight: FontWeight.bold,
-                              ),
+                            const SizedBox(width: 12),
+                            _IconButton(
+                              label: 'Descartar entrenamiento',
+                              icon: HugeIcons.strokeRoundedDelete01,
+                              foreground: const Color(0xffdc2626),
+                              background: const Color(0x1fdc2626),
+                              onTap: _confirmDiscard,
                             ),
                           ],
                         ),
-                      ),
-                      if (summary.personalRecord != null) ...[
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? p.gold.withValues(alpha: .11)
-                                : p.card,
-                            border: Border.all(color: p.gold),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Row(
+                        const SizedBox(height: 16),
+                        _Card(
+                          child: Column(
                             children: [
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: p.gold.withValues(alpha: .16),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Center(
-                                  child: HugeIcon(
-                                    icon: HugeIcons.strokeRoundedAward01,
-                                    color: p.gold,
-                                    size: 22,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'NUEVO RÉCORD (PR)',
-                                      style: TextStyle(
-                                        color: p.gold,
-                                        fontSize: 10,
-                                        letterSpacing: .4,
-                                        fontWeight: FontWeight.bold,
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
                                       ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      summary.personalRecordExerciseName ?? '',
-                                      style: TextStyle(
-                                        color: p.text,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
+                                      decoration: BoxDecoration(
+                                        color: p.gold.withValues(alpha: .12),
+                                        border: Border.all(color: p.gold),
+                                        borderRadius: BorderRadius.circular(8),
                                       ),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                formatWeight(
-                                  summary.personalRecord!,
-                                  widget.weightUnit,
-                                  decimals: 1,
-                                  trimTrailingZero: false,
-                                ),
-                                style: TextStyle(
-                                  fontFamily: 'Space Mono',
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.text,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      _Card(
-                        padding: EdgeInsets.zero,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () => setState(() => expanded = !expanded),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${done.length} ${done.length == 1 ? 'ejercicio completado' : 'ejercicios completados'}',
-                                        style: TextStyle(
-                                          color: p.text,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    HugeIcon(
-                                      icon: expanded
-                                          ? HugeIcons.strokeRoundedArrowUp01
-                                          : HugeIcons.strokeRoundedArrowDown01,
-                                      size: 20,
-                                      color: p.secondary,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  done.isEmpty
-                                      ? 'Aún no hay series registradas.'
-                                      : done.map((e) => e.name).join(' · '),
-                                  maxLines: expanded ? 4 : 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: p.secondary,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                if (expanded) ...[
-                                  const SizedBox(height: 10),
-                                  for (final entry in done)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 6),
                                       child: Row(
+                                        mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Expanded(
+                                          HugeIcon(
+                                            icon: HugeIcons.strokeRoundedFire02,
+                                            size: 13,
+                                            color: p.gold,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Flexible(
                                             child: Text(
-                                              entry.name,
+                                              'ENTRENAMIENTO COMPLETADO',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                color: p.text,
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w500,
+                                                color: p.gold,
+                                                fontSize: 10,
+                                                fontFamily: 'Space Mono',
+                                                fontWeight: FontWeight.bold,
                                               ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            '${entry.completedSets} ${entry.completedSets == 1 ? 'serie' : 'series'}',
-                                            style: TextStyle(
-                                              fontFamily: 'Space Mono',
-                                              color: p.secondary,
-                                              fontSize: 12,
                                             ),
                                           ),
                                         ],
                                       ),
                                     ),
+                                  ),
+                                  if (completedAt != null) ...[
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${_shortSpanishDate(completedAt)} · GAINS',
+                                      style: TextStyle(
+                                        color: muted,
+                                        fontSize: 10,
+                                        fontFamily: 'Space Mono',
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
                                 ],
+                              ),
+                              SizedBox(
+                                height: 180,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Container(
+                                      width: 145,
+                                      height: 145,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: p.primary.withValues(alpha: .08),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: p.primary.withValues(
+                                              alpha: .12,
+                                            ),
+                                            blurRadius: 35,
+                                            spreadRadius: 10,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (widget.femaleAvatar)
+                                      Image.asset(
+                                        'assets/figma/cat_female_victory.png',
+                                        height: 180,
+                                        width: 180,
+                                        fit: BoxFit.contain,
+                                      )
+                                    else ...[
+                                      Image.asset(
+                                        'assets/figma/cat_male_victory_base.png',
+                                        height: 180,
+                                        width: 180,
+                                        fit: BoxFit.contain,
+                                      ),
+                                      Image.asset(
+                                        'assets/figma/cat_male_victory_overlay.png',
+                                        height: 180,
+                                        width: 180,
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                summary.routineName.toUpperCase(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Space Mono',
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11,
+                                  color: p.primary,
+                                  letterSpacing: .6,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  volumeLabel,
+                                  style: TextStyle(
+                                    fontFamily: 'Space Mono',
+                                    fontSize: 32,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.text,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _SummaryMetric(
+                                      value: _summaryDurationLabel(
+                                        summary.duration,
+                                      ),
+                                      label: 'DURACIÓN',
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _SummaryMetric(
+                                      value: '${summary.completedSets}',
+                                      label: 'SERIES',
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _SummaryMetric(
+                                      value: '${done.length}',
+                                      label: 'EJERCICIOS',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _Card(
+                          child: Row(
+                            children: [
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedFire02,
+                                color: p.gold,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Racha',
+                                  style: TextStyle(
+                                    color: p.text,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                effectiveStreak != null && effectiveStreak > 0
+                                    ? '$effectiveStreak sem'
+                                    : '—',
+                                style: TextStyle(
+                                  color:
+                                      effectiveStreak != null &&
+                                          effectiveStreak > 0
+                                      ? p.text
+                                      : p.secondary,
+                                  fontFamily: 'Space Mono',
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (summary.personalRecord != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? p.gold.withValues(alpha: .11)
+                                  : p.card,
+                              border: Border.all(color: p.gold),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: p.gold.withValues(alpha: .16),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Center(
+                                    child: HugeIcon(
+                                      icon: HugeIcons.strokeRoundedAward01,
+                                      color: p.gold,
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'NUEVO RÉCORD (PR)',
+                                        style: TextStyle(
+                                          color: p.gold,
+                                          fontSize: 10,
+                                          letterSpacing: .4,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        summary.personalRecordExerciseName ??
+                                            '',
+                                        style: TextStyle(
+                                          color: p.text,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  formatWeight(
+                                    summary.personalRecord!,
+                                    widget.weightUnit,
+                                    decimals: 1,
+                                    trimTrailingZero: false,
+                                  ),
+                                  style: TextStyle(
+                                    fontFamily: 'Space Mono',
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.text,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                  child: Row(
-                    children: [
-                      _SmallButton(
-                        label: 'Compartir',
-                        leadingIcon: HugeIcons.strokeRoundedShare08,
-                        color: p.card,
-                        foreground: p.text,
-                        height: 52,
-                        radius: 14,
-                        onTap: () async {
-                          await Clipboard.setData(
-                            ClipboardData(
-                              text:
-                                  'Entrené ${summary.routineName}: $volumeLabel en ${summary.completedSets} ${summary.completedSets == 1 ? 'serie' : 'series'}.',
-                            ),
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Resumen copiado al portapapeles',
-                                ),
+                        ],
+                        const SizedBox(height: 12),
+                        _Card(
+                          padding: EdgeInsets.zero,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => setState(() => expanded = !expanded),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${done.length} ${done.length == 1 ? 'ejercicio completado' : 'ejercicios completados'}',
+                                          style: TextStyle(
+                                            color: p.text,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      HugeIcon(
+                                        icon: expanded
+                                            ? HugeIcons.strokeRoundedArrowUp01
+                                            : HugeIcons
+                                                  .strokeRoundedArrowDown01,
+                                        size: 20,
+                                        color: p.secondary,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    done.isEmpty
+                                        ? 'Aún no hay series registradas.'
+                                        : done.map((e) => e.name).join(' · '),
+                                    maxLines: expanded ? 4 : 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: p.secondary,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  if (expanded) ...[
+                                    const SizedBox(height: 10),
+                                    for (final entry in done)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                entry.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: p.text,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              '${entry.completedSets} ${entry.completedSets == 1 ? 'serie' : 'series'}',
+                                              style: TextStyle(
+                                                fontFamily: 'Space Mono',
+                                                color: p.secondary,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ],
                               ),
-                            );
-                          }
-                        },
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _SmallButton(
-                          label: 'Guardar en Historial',
-                          color: p.primary,
-                          foreground: Colors.white,
-                          height: 52,
-                          radius: 14,
-                          onTap: () => widget.onSave(summary),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!hasCompletedSets) ...[
+                          Text(
+                            'Completa al menos una serie para guardar',
+                            key: const ValueKey('workout-empty-save-hint'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        Row(
+                          children: [
+                            _SmallButton(
+                              label: 'Compartir',
+                              leadingIcon: HugeIcons.strokeRoundedShare08,
+                              color: p.card,
+                              foreground: p.text,
+                              height: 52,
+                              radius: 14,
+                              onTap: () async {
+                                await Clipboard.setData(
+                                  ClipboardData(
+                                    text:
+                                        'Entrené ${summary.routineName}: $volumeLabel en ${summary.completedSets} ${summary.completedSets == 1 ? 'serie' : 'series'}.',
+                                  ),
+                                );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Resumen copiado al portapapeles',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _SmallButton(
+                                key: const ValueKey('workout-save-history-btn'),
+                                label: 'Guardar en Historial',
+                                color: p.primary,
+                                foreground: Colors.white,
+                                height: 52,
+                                radius: 14,
+                                onTap: hasCompletedSets
+                                    ? () => widget.onSave(summary)
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

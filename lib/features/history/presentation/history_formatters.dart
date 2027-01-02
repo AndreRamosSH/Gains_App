@@ -61,15 +61,23 @@ String formatSessionDuration(Duration duration) {
   return '$minutes min';
 }
 
-/// Formatea el conteo de series al estilo Figma (`"12 sets"` / `"1 set"`).
+/// Formatea el conteo de series en español (`"12 series"` / `"1 serie"`).
 String formatSessionSets(int completedSets) =>
-    '$completedSets ${completedSets == 1 ? 'set' : 'sets'}';
+    '$completedSets ${completedSets == 1 ? 'serie' : 'series'}';
 
 /// Infiere la etiqueta corta de grupo muscular/categoría de una sesión.
 String inferSessionBadge(WorkoutSummary summary) {
   final id = (summary.routineId ?? '').toLowerCase();
   final name = summary.routineName.toLowerCase();
   final source = '$id $name';
+
+  if (source.contains('cardio') ||
+      source.contains('hiit') ||
+      source.contains('correr') ||
+      source.contains('caminata') ||
+      source.contains('bici')) {
+    return 'CARDIO';
+  }
 
   if (source.contains('full') || source.contains('cuerpo completo')) {
     return 'FULL BODY';

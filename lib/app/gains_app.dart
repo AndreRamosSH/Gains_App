@@ -31,12 +31,14 @@ class GainsApp extends ConsumerWidget {
               onCompleted: (completed) {
                 ref.read(selectedTabProvider.notifier).state = 0;
                 ref.read(profileProvider.notifier).setFromOnboarding(completed);
-                ref
-                    .read(bodyWeightLogProvider.notifier)
-                    .addEntry(
-                      weightKg: completed.weightKg,
-                      note: 'Peso inicial (Onboarding)',
-                    );
+                if (ref.read(bodyWeightLogProvider).isEmpty) {
+                  ref
+                      .read(bodyWeightLogProvider.notifier)
+                      .addEntry(
+                        weightKg: completed.weightKg,
+                        note: 'Peso inicial (Onboarding)',
+                      );
+                }
               },
             )
           : GainsShell(

@@ -32,6 +32,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¿Cómo te llamamos?'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'nombre');
+    final nameField = tester.widget<TextField>(find.byType(TextField));
+    expect(nameField.decoration?.hintText, 'Tu nombre');
+    expect(find.text('André'), findsNothing);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.text('Escribe tu nombre para continuar'), findsOneWidget);
@@ -44,12 +47,12 @@ void main() {
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.text('¿Cuántos años tienes?'), findsOneWidget);
-    await tester.tap(find.text('24'));
+    await tester.tap(find.text('26'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.text('¿Cuál es tu estatura?'), findsOneWidget);
-    await tester.tap(find.text('177'));
+    await tester.tap(find.text('171'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
@@ -62,6 +65,7 @@ void main() {
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.text('¿Cuál es tu peso objetivo?'), findsOneWidget);
+    expect(find.text('0.0 kg respecto a tu peso actual'), findsOneWidget);
     await tester.drag(
       find.byKey(const ValueKey('weight-ruler')),
       const Offset(-40, 0),
@@ -70,17 +74,30 @@ void main() {
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.text('¿Cuántos días entrenas por semana?'), findsOneWidget);
+    expect(
+      find.text('Elige cuántos días entrenarás por semana'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull, reason: 'días');
+    // Sin selección previa, el botón final está deshabilitado y no permite avanzar.
+    final disabledButton = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Comenzar a entrenar'),
+    );
+    expect(disabledButton.onPressed, isNull);
+    await tester.tap(find.text('Comenzar a entrenar'));
+    await tester.pumpAndSettle();
+    expect(profile, isNull);
     await tester.tap(find.text('3'));
     await tester.pumpAndSettle();
+    expect(find.text('3 días por semana'), findsOneWidget);
     await tester.tap(find.text('Comenzar a entrenar'));
     await tester.pumpAndSettle();
     expect(profile?.name, 'Andrea');
     expect(profile?.avatar, 'Femenino');
-    expect(profile?.age, 24);
-    expect(profile?.heightCm, 177);
-    expect(profile!.weightKg, greaterThan(78));
-    expect(profile!.targetWeightKg, greaterThan(70));
+    expect(profile?.age, 26);
+    expect(profile?.heightCm, 171);
+    expect(profile!.weightKg, greaterThan(70));
+    expect(profile!.targetWeightKg, greaterThan(profile!.weightKg));
     expect(profile?.trainingDays, 3);
     expect(tester.takeException(), isNull);
   });
@@ -139,15 +156,19 @@ void main() {
           .any((box) => box.constraints.maxWidth == 393);
       expect(shellConstraint, isTrue);
 
-      // Tour 01: último botón '−' sin margen derecho extra.
+      // Tour 01: último botón '−' sin margen derecho extra y chips sin tachado.
       await tester.tap(find.text('Empezar'));
       await tester.pumpAndSettle();
       final minusContainer = tester.widget<Container>(
         find.ancestor(of: find.text('−'), matching: find.byType(Container)).first,
       );
       expect(minusContainer.margin, isNull);
+      for (final chipLabel in const ['+20', '+10', '+5', '+2.5', '+1.25']) {
+        final chipText = tester.widget<Text>(find.text(chipLabel));
+        expect(chipText.style?.decoration, TextDecoration.none);
+      }
 
-      // Tour 02: fila con SizedBox(width: 8) entre hijos y acentos PR con palette.gold.
+      // Tour 02: fila coherente (45.0 × 10) con SizedBox(width: 8) y sin tachado en celdas.
       await tester.tap(find.text('Siguiente'));
       await tester.pumpAndSettle();
       expect(find.text('Detecta tus récords al instante'), findsOneWidget);
@@ -168,8 +189,17 @@ void main() {
 
       final idxRect = tester.getRect(find.text('1'));
       final prevRect = tester.getRect(find.text('40 kg × 10'));
-      final kgRect = tester.getRect(find.text('40.0'));
+      final kgRect = tester.getRect(find.text('45.0'));
       final repsRect = tester.getRect(find.text('10'));
+      expect(find.text('40.0'), findsNothing);
+      expect(
+        tester.widget<Text>(find.text('45.0')).style?.decoration,
+        TextDecoration.none,
+      );
+      expect(
+        tester.widget<Text>(find.text('10')).style?.decoration,
+        TextDecoration.none,
+      );
       expect(prevRect.left, greaterThan(idxRect.right));
       expect(kgRect.left, greaterThan(prevRect.right));
       expect(repsRect.left, greaterThan(kgRect.right));
@@ -195,7 +225,7 @@ void main() {
       // Perfil en modo oscuro: contraste elevado en avatar inactivo, rueda numérica y peso objetivo.
       await tester.tap(find.text('Configurar perfil'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'André');
+      await tester.enterText(find.byType(TextField), 'Camila');
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
 
@@ -204,7 +234,7 @@ void main() {
 
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
-      final wheelNeighbor = tester.widget<Text>(find.text('24'));
+      final wheelNeighbor = tester.widget<Text>(find.text('26'));
       expect(wheelNeighbor.style?.color, GainsPalette.dark.secondary);
 
       // Estatura -> Peso actual -> Peso objetivo
@@ -219,7 +249,7 @@ void main() {
       final deltaPill = tester.widget<Container>(
         find
             .ancestor(
-              of: find.text('-8.0 kg respecto a tu peso actual'),
+              of: find.text('0.0 kg respecto a tu peso actual'),
               matching: find.byType(Container),
             )
             .first,

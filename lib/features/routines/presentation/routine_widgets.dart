@@ -102,6 +102,9 @@ class RoutineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.gains;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final badges = routine.focus.isEmpty
+        ? const ['GENERAL']
+        : routine.focus.take(2).map((f) => f.toUpperCase()).toList();
     return Material(
       color: p.card,
       borderRadius: BorderRadius.circular(16),
@@ -128,10 +131,12 @@ class RoutineCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    FocusBadge(
-                      routine.focus.isEmpty
-                          ? 'GENERAL'
-                          : routine.focus.first.toUpperCase(),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final badge in badges) FocusBadge(badge),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -213,10 +218,12 @@ class RoutineExerciseTile extends StatelessWidget {
     this.onTap,
     this.onDelete,
     this.weightUnit,
+    this.showDragHandle = false,
   });
   final RoutineExercise item;
   final VoidCallback? onTap, onDelete;
   final WeightUnit? weightUnit;
+  final bool showDragHandle;
   @override
   Widget build(BuildContext context) => buildWithRoutineWeightUnit(
     context,
@@ -286,9 +293,15 @@ class RoutineExerciseTile extends StatelessWidget {
                       color: p.secondary,
                     ),
                   )
-                else
+                else if (showDragHandle)
                   HugeIcon(
                     icon: HugeIcons.strokeRoundedDragDropVertical,
+                    size: 20,
+                    color: p.secondary,
+                  )
+                else
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedArrowRight01,
                     size: 20,
                     color: p.secondary,
                   ),

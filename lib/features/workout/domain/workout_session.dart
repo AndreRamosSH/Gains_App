@@ -32,6 +32,8 @@ class WorkoutExercise {
 }
 
 class WorkoutSet {
+  static int _nextId = 0;
+
   WorkoutSet({
     required this.weight,
     required this.reps,
@@ -39,7 +41,10 @@ class WorkoutSet {
     this.weightValid = true,
     this.repsValid = true,
     this.revision = 0,
-  });
+    int? id,
+  }) : id = id ?? ++_nextId;
+
+  final int id;
   double weight;
   int reps;
   bool completed;
@@ -414,6 +419,9 @@ class WorkoutSessionController extends ChangeNotifier {
     0,
     (sum, e) => sum + e.sets.where((s) => s.completed).length,
   );
+  bool get allCompleted => progress.every(
+    (e) => e.sets.isNotEmpty && e.sets.every((s) => s.completed),
+  );
   bool get hasRest => remainingRest > Duration.zero;
   bool get isFinished => finishedAt != null;
 
@@ -448,6 +456,8 @@ class WorkoutSessionController extends ChangeNotifier {
     set.weightValid = value != null && value.isFinite && value >= 0;
     if (set.weightValid) {
       set.weight = weightToKg(value!, unit);
+    } else if (set.completed) {
+      set.completed = false;
     }
     _stateRevision++;
     notifyListeners();
@@ -457,7 +467,11 @@ class WorkoutSessionController extends ChangeNotifier {
     final set = current.sets[index];
     final value = int.tryParse(input);
     set.repsValid = value != null && value > 0;
-    if (set.repsValid) set.reps = value!;
+    if (set.repsValid) {
+      set.reps = value!;
+    } else if (set.completed) {
+      set.completed = false;
+    }
     _stateRevision++;
     notifyListeners();
   }
@@ -476,6 +490,27 @@ class WorkoutSessionController extends ChangeNotifier {
   void addSet() {
     final previous = current.sets.last;
     current.sets.add(WorkoutSet(weight: previous.weight, reps: previous.reps));
+    _stateRevision++;
+    notifyListeners();
+  }
+
+  bool removeSet(int index) {
+    if (current.sets.length <= 1 || index < 0 || index >= current.sets.length) {
+      return false;
+    }
+    current.sets.removeAt(index);
+    _stateRevision++;
+    notifyListeners();
+    return true;
+  }
+
+  void insertSet(int index, WorkoutSet set, {int? exerciseIndex}) {
+    final targetIndex = exerciseIndex ?? this.exerciseIndex;
+    if (targetIndex < 0 || targetIndex >= progress.length) return;
+    final sets = progress[targetIndex].sets;
+    if (sets.any((existing) => existing.id == set.id)) return;
+    final insertAt = index.clamp(0, sets.length);
+    sets.insert(insertAt, set);
     _stateRevision++;
     notifyListeners();
   }
@@ -553,11 +588,12 @@ class WorkoutSessionController extends ChangeNotifier {
     String? recordExerciseName;
     for (final entry in progress) {
       final previous = entry.exercise.previousWeight;
-      if (previous == null) continue;
       for (final set in entry.sets) {
-        if (set.completed &&
-            set.weight >= previous &&
-            (record == null || set.weight > record)) {
+        if (!set.completed) continue;
+        final qualifies = previous != null
+            ? set.weight > previous
+            : set.weight > 0;
+        if (qualifies && (record == null || set.weight > record)) {
           record = set.weight;
           recordExerciseName = entry.exercise.name;
         }

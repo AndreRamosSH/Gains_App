@@ -195,8 +195,12 @@ class SettingsProfileHeaderCard extends StatelessWidget {
     final p = context.gains;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final avatarBorder = isDark ? p.border : const Color(0xffcbd5e1);
+    final daysUnit = profile.trainingDays == 1 ? 'DÍA/SEM' : 'DÍAS/SEM';
     final goalText =
-        'META ${formatWeight(profile.targetWeightKg, unit, decimals: 1, trimTrailingZero: false).toUpperCase()} · ${profile.trainingDays} DÍAS/SEM';
+        'META ${formatWeight(profile.targetWeightKg, unit, decimals: 1, trimTrailingZero: false).toUpperCase()} · ${profile.trainingDays} $daysUnit';
+    final displayName = profile.name.trim().isEmpty
+        ? 'Tu perfil'
+        : profile.name;
 
     return Material(
       color: p.card,
@@ -238,7 +242,7 @@ class SettingsProfileHeaderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      profile.name,
+                      displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

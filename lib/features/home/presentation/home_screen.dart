@@ -10,12 +10,40 @@ import '../../routines/presentation/routine_widgets.dart';
 
 enum HomePreview { populated, empty, workoutMinimized }
 
+/// Formatea la fecha actual en español en mayúsculas (ej. `'SÁBADO, 2 DE ENERO'`).
+String formatHomeDate(DateTime date) {
+  const weekdays = [
+    'LUNES',
+    'MARTES',
+    'MIÉRCOLES',
+    'JUEVES',
+    'VIERNES',
+    'SÁBADO',
+    'DOMINGO',
+  ];
+  const months = [
+    'ENERO',
+    'FEBRERO',
+    'MARZO',
+    'ABRIL',
+    'MAYO',
+    'JUNIO',
+    'JULIO',
+    'AGOSTO',
+    'SEPTIEMBRE',
+    'OCTUBRE',
+    'NOVIEMBRE',
+    'DICIEMBRE',
+  ];
+  return '${weekdays[date.weekday - 1]}, ${date.day} DE ${months[date.month - 1]}';
+}
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     this.preview = HomePreview.populated,
-    this.name = 'André',
-    this.currentWeight = 78,
+    this.name = '',
+    this.currentWeight = 70,
     this.targetWeight = 70,
     this.trainingDays = 4,
     this.femaleAvatar = false,
@@ -28,6 +56,10 @@ class HomeScreen extends StatelessWidget {
     this.weeklyAttendance,
     this.latestRecord,
     this.isDataEmpty = false,
+    this.now,
+    this.onTapWeight,
+    this.onTapAttendance,
+    this.onTapRecords,
   });
   final HomePreview preview;
   final String name;
@@ -35,20 +67,29 @@ class HomeScreen extends StatelessWidget {
   final int trainingDays;
   final bool femaleAvatar;
   final VoidCallback? onCreateRoutine, onOpenProfile;
+  final VoidCallback? onTapWeight, onTapAttendance, onTapRecords;
   final List<Routine>? routines;
   final ValueChanged<Routine>? onOpenRoutine, onStartRoutine;
   final WeightUnit weightUnit;
   final int? weeklyAttendance;
   final PersonalRecordEntry? latestRecord;
   final bool isDataEmpty;
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
     final empty = preview == HomePreview.empty;
     final showEmptyStats = empty || isDataEmpty;
-    final attendance = showEmptyStats ? 0 : (weeklyAttendance ?? 3);
+    final attendance = showEmptyStats ? 0 : (weeklyAttendance ?? 0);
     final hasRecord = !showEmptyStats && latestRecord != null;
+    final goalReached = (currentWeight - targetWeight).abs() < 0.05;
+    final trimmedName = name.trim();
+    final greeting = trimmedName.isEmpty
+        ? 'Buenos días'
+        : 'Buenos días, $trimmedName';
+    final dateLabel = formatHomeDate(now ?? DateTime.now());
+    final hasRoutines = !empty && routines != null && routines!.isNotEmpty;
     final currentWeightLabel = formatWeight(
       currentWeight,
       weightUnit,
@@ -86,14 +127,14 @@ class HomeScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Buenos días, ${name.trim().isEmpty ? 'André' : name}',
+                    greeting,
                     style: Theme.of(context).textTheme.headlineMedium,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'JUEVES, 8 DE OCTUBRE',
+                    dateLabel,
                     style: TextStyle(
                       fontSize: 14,
                       height: 18 / 14,
@@ -143,6 +184,7 @@ class HomeScreen extends StatelessWidget {
                     label: 'Peso Actual',
                     value: currentWeightLabel,
                     detail: 'Meta: $targetWeightLabel',
+                    onTap: onTapWeight,
                   ),
                 ),
                 SizedBox(
@@ -151,7 +193,8 @@ class HomeScreen extends StatelessWidget {
                     icon: HugeIcons.strokeRoundedTarget02,
                     label: 'Peso Objetivo',
                     value: targetWeightLabel,
-                    detail: 'En Proceso',
+                    detail: goalReached ? '¡Meta alcanzada!' : 'En Proceso',
+                    onTap: onTapWeight,
                   ),
                 ),
                 SizedBox(
@@ -160,17 +203,15 @@ class HomeScreen extends StatelessWidget {
                     icon: HugeIcons.strokeRoundedCalendar04,
                     label: 'Asistencia',
                     value: '$attendance/$trainingDays',
-                    detail: showEmptyStats
-                        ? 'Meta: $trainingDays ${trainingDays == 1 ? 'día' : 'días'}'
-                        : '$trainingDays ${trainingDays == 1 ? 'Día' : 'Días'}',
+                    detail:
+                        'Meta: $trainingDays ${trainingDays == 1 ? 'día' : 'días'}',
+                    onTap: onTapAttendance,
                   ),
                 ),
                 SizedBox(
                   width: width,
                   child: _StatCard(
-                    icon: hasRecord
-                        ? HugeIcons.strokeRoundedAward01
-                        : HugeIcons.strokeRoundedWeightScale,
+                    icon: HugeIcons.strokeRoundedAward01,
                     label: hasRecord
                         ? latestRecord!.exerciseName
                         : 'Récords (PR)',
@@ -184,6 +225,7 @@ class HomeScreen extends StatelessWidget {
                         : '— ${weightUnit.label}',
                     detail: hasRecord ? 'Aumento de Fuerza' : 'Sin récords aún',
                     highlight: hasRecord,
+                    onTap: onTapRecords,
                   ),
                 ),
               ],
@@ -193,26 +235,17 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(height: 20),
         Text('Mis Rutinas', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
-        if (empty)
+        if (!hasRoutines)
           _EmptyRoutine(femaleAvatar: femaleAvatar, onCreate: onCreateRoutine)
-        else if (routines != null) ...[
+        else ...[
           for (final routine in routines!) ...[
-            RoutineCard(routine: routine, onTap: () => onOpenRoutine?.call(routine), onStart: () => onStartRoutine?.call(routine)),
+            RoutineCard(
+              routine: routine,
+              onTap: () => onOpenRoutine?.call(routine),
+              onStart: () => onStartRoutine?.call(routine),
+            ),
             const SizedBox(height: 12),
           ],
-        ]
-        else ...[
-          const _RoutineCard(
-            tag: 'ESPALDA',
-            title: 'Rutina de Espalda y Bíceps',
-            detail: '12 series · 4 ejercicios',
-          ),
-          const SizedBox(height: 12),
-          const _RoutineCard(
-            tag: 'PIERNAS',
-            title: 'Pierna Completa',
-            detail: '12 series · 4 ejercicios',
-          ),
         ],
       ],
     );
@@ -226,14 +259,16 @@ class _StatCard extends StatelessWidget {
     required this.value,
     required this.detail,
     this.highlight = false,
+    this.onTap,
   });
   final List<List<dynamic>> icon;
   final String label, value, detail;
   final bool highlight;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    return Container(
+    final card = Container(
       height: 138,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -322,89 +357,18 @@ class _StatCard extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-class _RoutineCard extends StatelessWidget {
-  const _RoutineCard({
-    required this.tag,
-    required this.title,
-    required this.detail,
-  });
-  final String tag, title, detail;
-  @override
-  Widget build(BuildContext context) {
-    final p = context.gains;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: p.card,
-        border: Border.all(color: p.border),
+    if (onTap == null) return card;
+    return Semantics(
+      button: true,
+      label: '$label: $value',
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xff0f172a).withValues(alpha: .12),
-            blurRadius: 24,
-            spreadRadius: -4,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.elevated,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    tag,
-                    style: TextStyle(
-                      color: p.secondary,
-                      fontSize: 12,
-                      height: 14 / 12,
-                      letterSpacing: .6,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  detail,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 18 / 14,
-                    color: Theme.of(context).brightness == Brightness.dark ? p.secondary : p.muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: p.primary,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Center(child: HugeIcon(
-              icon: HugeIcons.strokeRoundedPlay,
-              color: Colors.white,
-              size: 24,
-            )),
-          ),
-        ],
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: card,
+        ),
       ),
     );
   }

@@ -22,14 +22,14 @@ import 'settings_widgets.dart';
 /// Pantalla de Ajustes (`Screen / Settings`, nodo Figma `74:938`).
 ///
 /// Gestiona el perfil del usuario, preferencias de entrenamiento, tema claro/oscuro,
-/// controles de vista previa y confirmaciones de datos en memoria.
+/// material sin conexión y acciones sobre tus datos locales.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, this.onReplay, this.onOpenHomePreview});
 
   /// Callback para volver a mostrar el recorrido de bienvenida.
   final VoidCallback? onReplay;
 
-  /// Callback opcional cuando el usuario pulsa "Ver en Inicio" desde Vista previa.
+  /// Callback opcional cuando el usuario pulsa "Ver Inicio" desde Modo demo / pruebas.
   final VoidCallback? onOpenHomePreview;
 
   @override
@@ -38,7 +38,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   UserProfile get _currentProfile =>
-      ref.read(profileProvider) ?? UserProfile.demo;
+      ref.read(profileProvider) ?? UserProfile.empty;
 
   void _commitProfile(UserProfile updated) {
     final notifier = ref.read(profileProvider.notifier);
@@ -135,8 +135,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       maxLength: 3,
       validator: (value) {
         final parsed = int.tryParse(value);
-        if (parsed == null || parsed < 10 || parsed > 100) {
-          return 'Ingresa una edad entre 10 y 100 años.';
+        if (parsed == null || parsed < 13 || parsed > 100) {
+          return 'Ingresa una edad entre 13 y 100 años.';
         }
         return null;
       },
@@ -174,7 +174,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final unit = ref.read(userSettingsProvider).weightUnit;
     final currentKg = isTarget ? profile.targetWeightKg : profile.weightKg;
     final minVal = unit == WeightUnit.kg ? 30.0 : 66.0;
-    final maxVal = unit == WeightUnit.kg ? 250.0 : 550.0;
+    final maxVal = unit == WeightUnit.kg ? 300.0 : 661.0;
 
     final result = await showQuickEditSettingModal(
       context,
@@ -314,6 +314,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.read(userSettingsProvider.notifier).setWeightUnit(selected);
   }
 
+  Future<void> _repeatInteractiveTour() async {
+    await ref.read(userSettingsProvider.notifier).resetTour();
+    if (!mounted) return;
+    ref.read(selectedTabProvider.notifier).state = 0;
+    _showFeedback('Guía interactiva reiniciada');
+  }
+
   Future<void> _confirmReplayWelcome() async {
     final confirmed = await showGainsConfirmDialog(
       context,
@@ -328,11 +335,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _confirmClearHistory() async {
+    if (ref.read(workoutHistoryProvider).isEmpty) {
+      _showFeedback('El historial ya está vacío');
+      return;
+    }
     final confirmed = await showGainsConfirmDialog(
       context,
       title: '¿Limpiar historial?',
       message:
-          'Se eliminarán todas las sesiones guardadas en esta vista previa.',
+          'Se eliminarán todas las sesiones guardadas de tu historial local.',
       confirmLabel: 'Limpiar',
       variant: GainsConfirmVariant.danger,
     );
@@ -448,9 +459,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    final profile = ref.watch(profileProvider) ?? UserProfile.demo;
+    final profile = ref.watch(profileProvider) ?? UserProfile.empty;
     final settings = ref.watch(userSettingsProvider);
-    final isDark = settings.themeMode == ThemeMode.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final homePreview = ref.watch(homePreviewProvider);
     final historyCount = ref.watch(workoutHistoryProvider).length;
     final mediaStats =
@@ -466,7 +477,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               'assets/figma/logo_home.svg',
               width: 40,
               height: 40,
-              colorFilter: Theme.of(context).brightness == Brightness.dark
+              colorFilter: isDark
                   ? const ColorFilter.matrix([
                       -1,
                       0,
@@ -587,7 +598,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             SettingsRow(
               icon: HugeIcons.strokeRoundedCreditCard,
               label: 'Venc. Mensualidad',
-              value: profile.membershipExpiry,
+              value: profile.membershipExpiry.trim().isEmpty
+                  ? 'Sin definir'
+                  : profile.membershipExpiry,
               onTap: _editMembershipExpiry,
             ),
           ],
@@ -689,15 +702,62 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 context,
                 title: 'Idioma',
                 description:
-                    'Gains está disponible actualmente únicamente en español durante esta vista previa.',
+                    'Gains está disponible actualmente únicamente en español.',
                 icon: HugeIcons.strokeRoundedLanguages,
                 highlight: 'Español (ES)',
               ),
             ),
+            SettingsRow(
+              icon: HugeIcons.strokeRoundedCompass,
+              label: 'Repetir guía interactiva',
+              onTap: _repeatInteractiveTour,
+            ),
+            SettingsRow(
+              icon: HugeIcons.strokeRoundedRotateCcw,
+              label: 'Volver a ver la bienvenida',
+              onTap: _confirmReplayWelcome,
+            ),
           ],
         ),
         const SizedBox(height: 12),
-        const SettingsSectionLabel('VISTA PREVIA'),
+        const SettingsSectionLabel('PROYECTO'),
+        const SizedBox(height: 12),
+        SettingsCard(
+          children: [
+            SettingsRow(
+              icon: HugeIcons.strokeRoundedGithub,
+              label: 'Github',
+              onTap: () => showSettingsInfoModal(
+                context,
+                title: 'Proyecto Gains',
+                description:
+                    'Aplicación construida con Flutter, Riverpod y persistencia local con Drift.',
+                icon: HugeIcons.strokeRoundedGithub,
+                highlight: 'Modo local · Offline',
+              ),
+            ),
+            SettingsRow(
+              icon: HugeIcons.strokeRoundedDatabaseAdd,
+              label: 'Cargar datos demo',
+              onTap: _confirmLoadDemoData,
+            ),
+            SettingsRow(
+              icon: HugeIcons.strokeRoundedDelete02,
+              label: 'Limpiar historial',
+              value:
+                  '$historyCount ${historyCount == 1 ? 'sesión' : 'sesiones'}',
+              onTap: _confirmClearHistory,
+            ),
+            SettingsRow(
+              icon: HugeIcons.strokeRoundedTrash,
+              label: 'Restablecer Datos',
+              isDanger: true,
+              onTap: _confirmResetData,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const SettingsSectionLabel('MODO DEMO / PRUEBAS'),
         const SizedBox(height: 12),
         SettingsCard(
           children: [
@@ -739,6 +799,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Simula vistas de prueba sin borrar tus registros locales.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 16 / 12,
+                      color: p.secondary,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -761,11 +830,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             SettingsRow(
-              icon: HugeIcons.strokeRoundedDatabaseAdd,
-              label: 'Cargar datos demo',
-              onTap: _confirmLoadDemoData,
-            ),
-            SettingsRow(
               icon: HugeIcons.strokeRoundedEye,
               label: 'Datos vacíos',
               showChevron: false,
@@ -779,43 +843,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     .read(userSettingsProvider.notifier)
                     .setPreviewEmptyData(value),
               ),
-            ),
-            SettingsRow(
-              icon: HugeIcons.strokeRoundedRotateCcw,
-              label: 'Volver a ver la bienvenida',
-              onTap: _confirmReplayWelcome,
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const SettingsSectionLabel('PROYECTO'),
-        const SizedBox(height: 12),
-        SettingsCard(
-          children: [
-            SettingsRow(
-              icon: HugeIcons.strokeRoundedGithub,
-              label: 'Github',
-              onTap: () => showSettingsInfoModal(
-                context,
-                title: 'Proyecto Gains',
-                description:
-                    'Aplicación construida con Flutter, Riverpod y persistencia local con Drift.',
-                icon: HugeIcons.strokeRoundedGithub,
-                highlight: 'Modo local · Offline',
-              ),
-            ),
-            SettingsRow(
-              icon: HugeIcons.strokeRoundedDelete02,
-              label: 'Limpiar historial',
-              value:
-                  '$historyCount ${historyCount == 1 ? 'sesión' : 'sesiones'}',
-              onTap: _confirmClearHistory,
-            ),
-            SettingsRow(
-              icon: HugeIcons.strokeRoundedTrash,
-              label: 'Restablecer Datos',
-              isDanger: true,
-              onTap: _confirmResetData,
             ),
           ],
         ),

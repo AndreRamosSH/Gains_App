@@ -6,8 +6,10 @@ import 'gains_theme.dart';
 /// Variantes visuales del diálogo de confirmación compartido de Gains.
 enum GainsConfirmVariant { primary, danger }
 
-const _dangerColor = Color(0xffdc2626);
-const _dangerSoftBg = Color(0x1fdc2626);
+Color _resolveDangerColor(Brightness brightness) =>
+    brightness == Brightness.dark
+    ? const Color(0xfff87171)
+    : const Color(0xffdc2626);
 
 /// Muestra un diálogo de confirmación estilizado con los tokens de Gains.
 ///
@@ -63,11 +65,15 @@ class _GainsConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
     final isDanger = variant == GainsConfirmVariant.danger;
-    final accent = isDanger ? _dangerColor : p.primary;
-    final badgeBg = isDanger
-        ? _dangerSoftBg
-        : p.primary.withValues(alpha: .12);
+    final dangerColor = _resolveDangerColor(brightness);
+    final accent = isDanger ? dangerColor : p.primary;
+    final badgeBg = accent.withValues(alpha: isDark ? .16 : .12);
+    final confirmForeground = isDanger && isDark
+        ? const Color(0xff0f172a)
+        : Colors.white;
     final resolvedIcon =
         icon ??
         (isDanger
@@ -79,74 +85,93 @@ class _GainsConfirmDialog extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: ConstrainedBox(
-        key: dialogKey,
-        constraints: const BoxConstraints(maxWidth: 340),
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: p.card,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: p.border),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x330f172a),
-                blurRadius: 32,
-                spreadRadius: -8,
-                offset: Offset(0, 16),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(12),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        namesRoute: true,
+        label: title,
+        child: ConstrainedBox(
+          key: dialogKey,
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: p.border),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x330f172a),
+                  blurRadius: 32,
+                  spreadRadius: -8,
+                  offset: Offset(0, 16),
                 ),
-                child: Center(
-                  child: HugeIcon(icon: resolvedIcon, color: accent, size: 24),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(title, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 20 / 15,
-                  color: p.secondary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: _DialogButton(
-                      label: cancelLabel,
-                      background: p.elevated,
-                      foreground: p.text,
-                      borderColor: p.border,
-                      onTap: () => Navigator.of(context).pop(false),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: HugeIcon(
+                      icon: resolvedIcon,
+                      color: accent,
+                      size: 24,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _DialogButton(
-                      label: confirmLabel,
-                      background: accent,
-                      foreground: Colors.white,
-                      onTap: () => Navigator.of(context).pop(true),
+                ),
+                const SizedBox(height: 16),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Semantics(
+                  container: true,
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 20 / 15,
+                      color: p.secondary,
                     ),
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _DialogButton(
+                        label: cancelLabel,
+                        background: p.elevated,
+                        foreground: p.text,
+                        borderColor: p.border,
+                        onTap: () => Navigator.of(context).pop(false),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _DialogButton(
+                        label: confirmLabel,
+                        background: accent,
+                        foreground: confirmForeground,
+                        onTap: () => Navigator.of(context).pop(true),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

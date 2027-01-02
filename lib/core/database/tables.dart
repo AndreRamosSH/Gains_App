@@ -23,7 +23,7 @@ class UserProfiles extends Table {
   IntColumn get trainingDays => integer()();
 
   TextColumn get membershipExpiry =>
-      text().withDefault(const Constant('28 OCT'))();
+      text().withDefault(const Constant(''))();
 
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 
@@ -53,9 +53,15 @@ class UserSettingsTable extends Table {
       boolean().withDefault(const Constant(true))();
 
   /// Tema visual: `'light'`, `'dark'` o `'system'`.
-  TextColumn get themeMode => text().withDefault(const Constant('system'))();
+  TextColumn get themeMode => text().withDefault(const Constant('light'))();
 
   BoolColumn get coachmarkSeen =>
+      boolean().withDefault(const Constant(false))();
+
+  BoolColumn get homeCoachmarkSeen =>
+      boolean().withDefault(const Constant(false))();
+
+  BoolColumn get progressCoachmarkSeen =>
       boolean().withDefault(const Constant(false))();
 
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();

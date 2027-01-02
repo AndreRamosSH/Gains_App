@@ -246,7 +246,7 @@ class _HorizontalGraphic extends StatelessWidget {
         ? 'Sin carga configurada'
         : display < base
         ? 'Carga inferior ${dumbbell ? 'al mango' : 'a la barra'}'
-        : '${perSide.toStringAsFixed(1)} ${unit.label} por lado${remaining > .001 ? ' ≈' : ''}';
+        : '${_formatPerSide(perSide)} ${unit.label} por lado${remaining > .001 ? ' ≈' : ''}';
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -378,6 +378,18 @@ class _HorizontalGraphic extends StatelessWidget {
       ],
     );
   }
+}
+
+String _formatPerSide(double value) {
+  final rounded = (value * 100).round() / 100.0;
+  if ((rounded - rounded.roundToDouble()).abs() < 1e-6) {
+    return rounded.round().toString();
+  }
+  final oneDecimal = (rounded * 10).round() / 10.0;
+  if ((rounded - oneDecimal).abs() < 1e-6) {
+    return rounded.toStringAsFixed(1);
+  }
+  return rounded.toStringAsFixed(2);
 }
 
 class _Plate extends StatelessWidget {

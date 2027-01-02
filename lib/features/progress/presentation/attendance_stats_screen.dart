@@ -348,16 +348,14 @@ class _AttendanceStatsScreenState extends ConsumerState<AttendanceStatsScreen> {
                         dayNumber: activeSelectedDay,
                         sessions: selectedSessions,
                         unit: unit,
-                        onTap: selectedSessions.isEmpty
-                            ? null
-                            : () => showHistoryDetailModal(
-                                context,
-                                summary: selectedSessions.first,
-                                unit: unit,
-                                onDelete: () => ref
-                                    .read(workoutHistoryProvider.notifier)
-                                    .removeSession(selectedSessions.first),
-                              ),
+                        onSelectSession: (session) => showHistoryDetailModal(
+                          context,
+                          summary: session,
+                          unit: unit,
+                          onDelete: () => ref
+                              .read(workoutHistoryProvider.notifier)
+                              .removeSession(session),
+                        ),
                       ),
                     ],
                   ),
@@ -405,25 +403,99 @@ class _SelectedDayPreview extends StatelessWidget {
     required this.dayNumber,
     required this.sessions,
     required this.unit,
-    this.onTap,
+    this.onSelectSession,
   });
 
   final DateTime month;
   final int? dayNumber;
   final List<WorkoutSummary> sessions;
   final WeightUnit unit;
+  final ValueChanged<WorkoutSummary>? onSelectSession;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.gains;
+    final date = dayNumber == null
+        ? null
+        : DateTime(month.year, month.month, dayNumber!);
+
+    if (sessions.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: p.elevated,
+          border: Border.all(color: p.border),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              date != null
+                  ? '${formatDayHeading(date)} · Día de descanso'
+                  : 'Sin sesiones en este mes',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                height: 16 / 13,
+                fontWeight: FontWeight.w600,
+                color: p.text,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              'Completa un entrenamiento para verlo aquí.',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                height: 18 / 13,
+                color: p.secondary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < sessions.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          _SelectedDaySessionCard(
+            date: date,
+            session: sessions[i],
+            unit: unit,
+            onTap: onSelectSession == null
+                ? null
+                : () => onSelectSession!(sessions[i]),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SelectedDaySessionCard extends StatelessWidget {
+  const _SelectedDaySessionCard({
+    required this.date,
+    required this.session,
+    required this.unit,
+    this.onTap,
+  });
+
+  final DateTime? date;
+  final WorkoutSummary session;
+  final WeightUnit unit;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    final hasSession = sessions.isNotEmpty;
-    final date = dayNumber == null
-        ? null
-        : DateTime(month.year, month.month, dayNumber!);
-    final first = hasSession ? sessions.first : null;
-    final navigable = hasSession && onTap != null;
-
+    final navigable = onTap != null;
     final content = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -439,11 +511,9 @@ class _SelectedDayPreview extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  hasSession && date != null
-                      ? '${formatDayHeading(date)} · ${first!.routineName}'
-                      : date != null
-                          ? '${formatDayHeading(date)} · Día de descanso'
-                          : 'Sin sesiones en este mes',
+                  date != null
+                      ? '${formatDayHeading(date!)} · ${session.routineName}'
+                      : session.routineName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -455,9 +525,7 @@ class _SelectedDayPreview extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  hasSession
-                      ? '${formatDurationShort(first!.duration)} · ${formatVolume(first.volume, unit)} · ${first.completedSets} series'
-                      : 'Completa un entrenamiento para verlo aquí.',
+                  '${formatDurationShort(session.duration)} · ${formatVolume(session.volume, unit)} · ${session.completedSets} ${session.completedSets == 1 ? 'serie' : 'series'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

@@ -534,14 +534,19 @@ class BodyWeightLogStore extends StateNotifier<List<BodyWeightEntry>> {
     final entryDate = date ?? _now();
     final day = _dateOnly(entryDate);
     final rounded = double.parse(weightKg.toStringAsFixed(1));
+    final trimmedNote = note?.trim();
+    final normalizedNote = (trimmedNote == null || trimmedNote.isEmpty)
+        ? null
+        : trimmedNote;
     final existingIndex = state.indexWhere((e) => _dateOnly(e.date) == day);
     late final BodyWeightEntry persisted;
     if (existingIndex != -1) {
       final updated = [...state];
-      persisted = updated[existingIndex].copyWith(
+      persisted = BodyWeightEntry(
+        id: updated[existingIndex].id,
         date: entryDate,
         weightKg: rounded,
-        note: note,
+        note: normalizedNote,
       );
       updated[existingIndex] = persisted;
       state = _sortWeights(updated);
@@ -551,7 +556,7 @@ class BodyWeightLogStore extends StateNotifier<List<BodyWeightEntry>> {
         id: 'bw-${entryDate.millisecondsSinceEpoch}-$_counter',
         date: entryDate,
         weightKg: rounded,
-        note: note,
+        note: normalizedNote,
       );
       state = _sortWeights([persisted, ...state]);
     }

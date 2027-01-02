@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../history/data/history_store.dart';
 import '../../profile/data/profile_store.dart';
@@ -42,13 +43,51 @@ class BodyWeightStatsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _confirmDeleteEntry(
+    BuildContext context,
+    WidgetRef ref,
+    BodyWeightEntry entry,
+    WeightUnit unit,
+  ) async {
+    final formattedWeight = formatWeight(
+      entry.weightKg,
+      unit,
+      decimals: 1,
+      trimTrailingZero: false,
+    );
+    final confirmed = await showGainsConfirmDialog(
+      context,
+      dialogKey: const ValueKey('delete-weight-confirm-dialog'),
+      title: 'Eliminar pesaje',
+      message:
+          'Se eliminará el registro de $formattedWeight (${formatDayShortDate(entry.date)}). Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      cancelLabel: 'Cancelar',
+      variant: GainsConfirmVariant.danger,
+    );
+    if (!confirmed || !context.mounted) return;
+    await ref.read(bodyWeightLogProvider.notifier).removeEntry(entry.id);
+    if (!context.mounted) return;
+    final remaining = ref.read(bodyWeightLogProvider);
+    if (remaining.isNotEmpty && ref.read(profileProvider) != null) {
+      await ref
+          .read(profileProvider.notifier)
+          .updateProfile(weightKg: remaining.first.weightKg);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.gains;
-    final profile = ref.watch(profileProvider) ?? UserProfile.demo;
+    final profile = ref.watch(profileProvider) ?? UserProfile.empty;
     final weightLog = ref.watch(visibleBodyWeightLogProvider);
     final unit = ref.watch(userSettingsProvider.select((s) => s.weightUnit));
     final summary = computeBodyWeightSummary(weightLog, profile: profile);
+    final paceImproving = isWeightDeltaImproving(
+      deltaKg: summary.weeklyPaceKg,
+      referenceKg: summary.startKg,
+      targetKg: summary.targetKg,
+    );
 
     final ascValues = [...weightLog]
       ..sort((a, b) => a.date.compareTo(b.date));
@@ -103,7 +142,9 @@ class BodyWeightStatsScreen extends ConsumerWidget {
                               label: 'RITMO',
                               value:
                                   '${formatSignedWeight(summary.weeklyPaceKg, unit)}/sem',
-                              valueColor: p.success,
+                              valueColor: paceImproving
+                                  ? p.success
+                                  : p.secondary,
                               alignEnd: true,
                             ),
                           ),
@@ -188,7 +229,14 @@ class BodyWeightStatsScreen extends ConsumerWidget {
                             previous: i + 1 < weightLog.length
                                 ? weightLog[i + 1]
                                 : null,
+                            targetKg: summary.targetKg,
                             unit: unit,
+                            onDelete: () => _confirmDeleteEntry(
+                              context,
+                              ref,
+                              weightLog[i],
+                              unit,
+                            ),
                           ),
                           if (i < weightLog.length - 1)
                             Divider(height: 1, color: p.border),
@@ -262,17 +310,32 @@ class _WeightLogRow extends StatelessWidget {
   const _WeightLogRow({
     required this.entry,
     required this.previous,
+    required this.targetKg,
     required this.unit,
+    this.onDelete,
   });
 
   final BodyWeightEntry entry;
   final BodyWeightEntry? previous;
+  final double targetKg;
   final WeightUnit unit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dangerColor = isDark
+        ? const Color(0xfff87171)
+        : const Color(0xffdc2626);
     final deltaKg = previous == null ? null : entry.weightKg - previous!.weightKg;
+    final improving = deltaKg == null
+        ? false
+        : isWeightDeltaImproving(
+            deltaKg: deltaKg,
+            referenceKg: previous!.weightKg,
+            targetKg: targetKg,
+          );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -321,14 +384,33 @@ class _WeightLogRow extends StatelessWidget {
             ),
           ),
           if (deltaKg != null) ...[
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Text(
               formatSignedWeight(deltaKg, unit),
               style: TextStyle(
                 fontFamily: 'Space Mono',
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: deltaKg <= 0 ? p.success : p.secondary,
+                color: improving ? p.success : p.secondary,
+              ),
+            ),
+          ],
+          if (onDelete != null) ...[
+            const SizedBox(width: 6),
+            Tooltip(
+              message: 'Eliminar pesaje',
+              child: InkWell(
+                key: Key('delete_weight_${entry.id}'),
+                onTap: onDelete,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedDelete02,
+                    size: 16,
+                    color: dangerColor,
+                  ),
+                ),
               ),
             ),
           ],
@@ -381,11 +463,11 @@ class _LogWeightSheetState extends State<_LogWeightSheet> {
       return;
     }
     final weightKg = weightToKg(parsed, widget.unit);
-    if (weightKg < 20 || weightKg > 350) {
+    if (weightKg < 30 || weightKg > 300) {
       setState(
         () => _error = widget.unit == WeightUnit.kg
-            ? 'Ingresa un peso entre 20 y 350 kg.'
-            : 'Ingresa un peso entre 44 y 770 lb.',
+            ? 'Ingresa un peso entre 30 y 300 kg.'
+            : 'Ingresa un peso entre 66 y 661 lb.',
       );
       return;
     }
@@ -452,7 +534,7 @@ class _LogWeightSheetState extends State<_LogWeightSheet> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Se guardará en memoria y actualizará tu tendencia.',
+                'Se guardará en tu dispositivo y actualizará tu tendencia.',
                 style: TextStyle(fontSize: 14, color: p.secondary),
               ),
               const SizedBox(height: 16),

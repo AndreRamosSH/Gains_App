@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gains/design_system/gains_coachmark.dart';
 import 'package:gains/design_system/gains_dialogs.dart';
 import 'package:gains/design_system/gains_theme.dart';
 import 'package:gains/features/history/data/history_store.dart';
@@ -61,10 +62,14 @@ void main() {
       final saved = container.read(profileProvider);
       expect(saved, isNotNull);
       expect(saved!.name, 'Ana');
-      expect(saved.membershipExpiry, '28 OCT');
+      expect(saved.membershipExpiry, '');
       expect(saved.isFemaleAvatar, isTrue);
       expect(saved.portraitAsset, 'assets/figma/cat_female_portrait.png');
       expect(saved.toOnboarding().name, 'Ana');
+
+      expect(UserProfile.demo.membershipExpiry, '28 OCT');
+      expect(UserProfile.empty.name, '');
+      expect(UserProfile.empty.membershipExpiry, '');
 
       container.read(profileProvider.notifier).updateProfile(
         name: '   ',
@@ -96,6 +101,9 @@ void main() {
       expect(initial.previewEmptyData, isFalse);
       expect(initial.themeMode, ThemeMode.light);
       expect(initial.coachmarkSeen, isFalse);
+      expect(initial.homeCoachmarkSeen, isFalse);
+      expect(initial.progressCoachmarkSeen, isFalse);
+      expect(initial.hasPendingTour, isTrue);
 
       final notifier = container.read(userSettingsProvider.notifier);
       notifier.toggleWeightUnit();
@@ -105,6 +113,8 @@ void main() {
       notifier.setPreviewEmptyData(true);
       notifier.setThemeMode(ThemeMode.dark);
       notifier.setCoachmarkSeen(true);
+      notifier.setHomeCoachmarkSeen(true);
+      notifier.setProgressCoachmarkSeen(true);
 
       final changed = container.read(userSettingsProvider);
       expect(changed.weightUnit, WeightUnit.lb);
@@ -114,6 +124,26 @@ void main() {
       expect(changed.previewEmptyData, isTrue);
       expect(changed.themeMode, ThemeMode.dark);
       expect(changed.coachmarkSeen, isTrue);
+      expect(changed.homeCoachmarkSeen, isTrue);
+      expect(changed.progressCoachmarkSeen, isTrue);
+      expect(changed.hasPendingTour, isFalse);
+
+      notifier.resetTour();
+      final afterResetTour = container.read(userSettingsProvider);
+      expect(afterResetTour.homeCoachmarkSeen, isFalse);
+      expect(afterResetTour.coachmarkSeen, isFalse);
+      expect(afterResetTour.progressCoachmarkSeen, isFalse);
+      expect(afterResetTour.hasPendingTour, isTrue);
+      // resetTour conserva el resto de preferencias.
+      expect(afterResetTour.themeMode, ThemeMode.dark);
+      expect(afterResetTour.weightUnit, WeightUnit.lb);
+
+      notifier.markAllCoachmarksSeen();
+      final allSeen = container.read(userSettingsProvider);
+      expect(allSeen.homeCoachmarkSeen, isTrue);
+      expect(allSeen.coachmarkSeen, isTrue);
+      expect(allSeen.progressCoachmarkSeen, isTrue);
+      expect(allSeen.hasPendingTour, isFalse);
 
       notifier.reset();
       expect(container.read(userSettingsProvider), const UserSettings());
@@ -365,6 +395,20 @@ void main() {
         final rect = tester.getRect(find.byKey(const ValueKey('confirm-dialog')));
         expect(rect.width, lessThanOrEqualTo(340));
         expect(find.text('¿Limpiar historial?'), findsOneWidget);
+        expect(
+          find.text('Esta acción eliminará todas tus sesiones.'),
+          findsOneWidget,
+        );
+        final semanticsHandle = tester.ensureSemantics();
+        expect(
+          find.bySemanticsLabel('¿Limpiar historial?'),
+          findsWidgets,
+        );
+        expect(
+          find.bySemanticsLabel('Esta acción eliminará todas tus sesiones.'),
+          findsOneWidget,
+        );
+        semanticsHandle.dispose();
         await tester.tap(find.text('Limpiar'));
         await tester.pumpAndSettle();
         expect(result, isTrue);
@@ -437,6 +481,192 @@ void main() {
       );
       expect(find.text('Historial vacío'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('GainsCoachmarkOverlay y measureCoachmarkTarget', () {
+    testWidgets(
+      'mide objetivo relativo, bloquea fondo fuera del spotlight y dispara Omitir/Siguiente',
+      (tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final containerKey = GlobalKey();
+        final targetKey = GlobalKey();
+        final unmountedKey = GlobalKey();
+        var backgroundTaps = 0;
+        var targetTaps = 0;
+        var skipped = 0;
+        var nextTapped = 0;
+
+        Rect? measuredRect;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GainsTheme.light,
+            home: Scaffold(
+              body: Stack(
+                key: containerKey,
+                children: [
+                  Positioned(
+                    left: 24,
+                    top: 64,
+                    child: ElevatedButton(
+                      key: const ValueKey('bg-btn'),
+                      onPressed: () => backgroundTaps++,
+                      child: const Text('Fondo'),
+                    ),
+                  ),
+                  Positioned(
+                    left: 40,
+                    top: 220,
+                    width: 180,
+                    height: 48,
+                    child: ElevatedButton(
+                      key: targetKey,
+                      onPressed: () => targetTaps++,
+                      child: const Text('Objetivo'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(measureCoachmarkTarget(unmountedKey, containerKey), isNull);
+        measuredRect = measureCoachmarkTarget(targetKey, containerKey);
+        expect(measuredRect, isNotNull);
+        expect(measuredRect!.left, closeTo(40, 0.5));
+        expect(measuredRect.top, closeTo(220, 0.5));
+        expect(measuredRect.width, closeTo(180, 0.5));
+        expect(measuredRect.height, closeTo(48, 0.5));
+        expect(coachmarkRectChanged(measuredRect, measuredRect), isFalse);
+        expect(
+          coachmarkRectChanged(measuredRect, measuredRect.shift(const Offset(2, 0))),
+          isTrue,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GainsTheme.dark,
+            home: Scaffold(
+              body: Stack(
+                key: containerKey,
+                children: [
+                  Positioned(
+                    left: 24,
+                    top: 64,
+                    child: ElevatedButton(
+                      key: const ValueKey('bg-btn'),
+                      onPressed: () => backgroundTaps++,
+                      child: const Text('Fondo'),
+                    ),
+                  ),
+                  Positioned(
+                    left: 40,
+                    top: 220,
+                    width: 180,
+                    height: 48,
+                    child: ElevatedButton(
+                      key: targetKey,
+                      onPressed: () => targetTaps++,
+                      child: const Text('Objetivo'),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: GainsCoachmarkOverlay(
+                      overlayKey: const ValueKey('home-coachmark-overlay'),
+                      spotlightKey: const ValueKey('home-coachmark-spotlight'),
+                      tooltipKey: const ValueKey('home-coachmark-tooltip'),
+                      skipKey: const ValueKey('home-coachmark-skip'),
+                      nextKey: const ValueKey('home-coachmark-next'),
+                      targetRect: measuredRect,
+                      stepLabel: '1 DE 3',
+                      title: 'Organiza tus rutinas',
+                      description: 'Crea tu primera rutina o toca Play.',
+                      onSkip: () => skipped++,
+                      onNext: () => nextTapped++,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('home-coachmark-overlay')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('home-coachmark-spotlight')),
+          findsOneWidget,
+        );
+        expect(find.text('1 DE 3'), findsOneWidget);
+        expect(find.text('Organiza tus rutinas'), findsOneWidget);
+
+        // El tooltip se ubica debajo cuando el objetivo está en la mitad superior.
+        final tooltipRect = tester.getRect(
+          find.byKey(const ValueKey('home-coachmark-tooltip')),
+        );
+        expect(tooltipRect.top, greaterThan(measuredRect.bottom));
+
+        // Fondo fuera del spotlight queda bloqueado.
+        await tester.tap(
+          find.byKey(const ValueKey('bg-btn')),
+          warnIfMissed: false,
+        );
+        expect(backgroundTaps, 0);
+
+        // Objetivo dentro del spotlight permanece interactivo.
+        await tester.tap(find.byKey(targetKey));
+        expect(targetTaps, 1);
+
+        await tester.tap(find.byKey(const ValueKey('home-coachmark-skip')));
+        expect(skipped, 1);
+
+        await tester.tap(find.byKey(const ValueKey('home-coachmark-next')));
+        expect(nextTapped, 1);
+      },
+    );
+
+    testWidgets('coloca el tooltip arriba si el objetivo está cerca del borde inferior', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const bottomTarget = Rect.fromLTWH(40, 740, 200, 56);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GainsTheme.light,
+          home: Scaffold(
+            body: GainsCoachmarkOverlay(
+              tooltipKey: const ValueKey('bottom-tooltip'),
+              targetRect: bottomTarget,
+              stepLabel: '3 DE 3',
+              title: 'Sigue tu progreso offline',
+              description: 'Consulta asistencia, volumen y peso corporal.',
+              nextLabel: 'Finalizar',
+              onSkip: () {},
+              onNext: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final tooltipRect = tester.getRect(
+        find.byKey(const ValueKey('bottom-tooltip')),
+      );
+      expect(tooltipRect.bottom, lessThan(bottomTarget.top));
+      expect(find.text('Finalizar'), findsOneWidget);
     });
   });
 }

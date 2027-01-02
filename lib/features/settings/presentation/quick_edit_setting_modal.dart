@@ -752,7 +752,7 @@ class _SettingsInfoSheet extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    highlight ?? 'Disponible en la vista previa local.',
+                    highlight ?? 'Disponible localmente sin conexión.',
                     style: TextStyle(
                       fontFamily: highlight != null ? 'Space Mono' : 'DM Sans',
                       fontSize: 13,

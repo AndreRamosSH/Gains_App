@@ -71,6 +71,12 @@ class _HistoryDetailSheet extends ConsumerWidget {
         ? formatHistoryDateTime(summary.completedAt!)
         : 'Sesión registrada';
     final hasNotes = summary.notes != null && summary.notes!.trim().isNotEmpty;
+    final completedExercises = summary.exercises
+        .where((exercise) => exercise.completedSets > 0)
+        .toList(growable: false);
+    final visibleExercises = completedExercises.isNotEmpty
+        ? completedExercises
+        : summary.exercises;
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -216,32 +222,28 @@ class _HistoryDetailSheet extends ConsumerWidget {
                   ),
                 ),
                 // Scrollable breakdown
-                if (summary.exercises.isNotEmpty || hasNotes) ...[
+                if (visibleExercises.isNotEmpty || hasNotes) ...[
                   const SizedBox(height: 18),
                   Flexible(
                     child: SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (
-                            var i = 0;
-                            i < summary.exercises.length;
-                            i++
-                          ) ...[
+                          for (var i = 0; i < visibleExercises.length; i++) ...[
                             if (i > 0) const SizedBox(height: 12),
                             _ExerciseBlock(
-                              exercise: summary.exercises[i],
+                              exercise: visibleExercises[i],
                               unit: resolvedUnit,
                               personalRecord:
                                   summary.personalRecord != null &&
                                       summary.personalRecordExerciseName ==
-                                          summary.exercises[i].name
+                                          visibleExercises[i].name
                                   ? summary.personalRecord
                                   : null,
                             ),
                           ],
                           if (hasNotes) ...[
-                            if (summary.exercises.isNotEmpty)
+                            if (visibleExercises.isNotEmpty)
                               const SizedBox(height: 12),
                             Container(
                               padding: const EdgeInsets.all(14),
