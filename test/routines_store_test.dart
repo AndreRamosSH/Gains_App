@@ -8,7 +8,7 @@ import 'package:gains/features/routines/domain/routine_models.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
-    'catálogo seleccionado y rutinas de muestra usan IDs válidos y únicos',
+    'arranca vacío y loadDemoRoutines carga catálogo con IDs válidos y únicos',
     () async {
       final raw = await rootBundle.loadString(
         'assets/catalog/exercises_es.json',
@@ -19,8 +19,17 @@ void main() {
       final ids = catalog.map((e) => e.id).toSet();
       expect(catalog, hasLength(106));
       expect(ids, hasLength(106));
+
       final container = ProviderContainer();
-      for (final routine in container.read(routinesProvider)) {
+      addTearDown(container.dispose);
+
+      expect(container.read(routinesProvider), isEmpty);
+
+      await container.read(routinesProvider.notifier).loadDemoRoutines();
+      final demoRoutines = container.read(routinesProvider);
+      expect(demoRoutines, hasLength(4));
+
+      for (final routine in demoRoutines) {
         final exercises = routine.exercises.map((e) => e.exercise.id).toList();
         expect(
           exercises.toSet(),
@@ -29,20 +38,26 @@ void main() {
         );
         expect(ids.containsAll(exercises), isTrue, reason: routine.name);
       }
-      container.dispose();
     },
   );
   test(
-    'guardar ediciones reemplaza la rutina y eliminar no afecta a otras',
-    () {
+    'guardar ediciones reemplaza la rutina, eliminar no afecta a otras y clearAll limpia',
+    () async {
       final container = ProviderContainer();
+      addTearDown(container.dispose);
+
       final store = container.read(routinesProvider.notifier);
+      expect(container.read(routinesProvider), isEmpty);
+
+      await store.loadDemoRoutines();
       final original = container.read(routinesProvider).first;
       final initialCount = container.read(routinesProvider).length;
-      store.save(original.copyWith(name: 'Rutina editada'));
+
+      await store.save(original.copyWith(name: 'Rutina editada'));
       expect(container.read(routinesProvider).length, initialCount);
       expect(container.read(routinesProvider).first.name, 'Rutina editada');
-      store.remove(original.id);
+
+      await store.remove(original.id);
       expect(container.read(routinesProvider).length, initialCount - 1);
       expect(
         container
@@ -50,7 +65,9 @@ void main() {
             .any((routine) => routine.id == original.id),
         isFalse,
       );
-      container.dispose();
+
+      await store.clearAll();
+      expect(container.read(routinesProvider), isEmpty);
     },
   );
 }

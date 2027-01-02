@@ -61,6 +61,7 @@ void main() {
       final saved = container.read(profileProvider);
       expect(saved, isNotNull);
       expect(saved!.name, 'Ana');
+      expect(saved.membershipExpiry, '28 OCT');
       expect(saved.isFemaleAvatar, isTrue);
       expect(saved.portraitAsset, 'assets/figma/cat_female_portrait.png');
       expect(saved.toOnboarding().name, 'Ana');
@@ -69,11 +70,13 @@ void main() {
         name: '   ',
         weightKg: 61.5,
         trainingDays: 4,
+        membershipExpiry: '15 NOV',
       );
       final updated = container.read(profileProvider)!;
       expect(updated.name, 'Ana');
       expect(updated.weightKg, 61.5);
       expect(updated.trainingDays, 4);
+      expect(updated.membershipExpiry, '15 NOV');
 
       container.read(profileProvider.notifier).clearProfile();
       expect(container.read(profileProvider), isNull);
@@ -91,6 +94,8 @@ void main() {
       expect(initial.autoStartRest, isTrue);
       expect(initial.hapticFeedback, isTrue);
       expect(initial.previewEmptyData, isFalse);
+      expect(initial.themeMode, ThemeMode.light);
+      expect(initial.coachmarkSeen, isFalse);
 
       final notifier = container.read(userSettingsProvider.notifier);
       notifier.toggleWeightUnit();
@@ -98,6 +103,8 @@ void main() {
       notifier.setAutoStartRest(false);
       notifier.setHapticFeedback(false);
       notifier.setPreviewEmptyData(true);
+      notifier.setThemeMode(ThemeMode.dark);
+      notifier.setCoachmarkSeen(true);
 
       final changed = container.read(userSettingsProvider);
       expect(changed.weightUnit, WeightUnit.lb);
@@ -105,6 +112,8 @@ void main() {
       expect(changed.autoStartRest, isFalse);
       expect(changed.hapticFeedback, isFalse);
       expect(changed.previewEmptyData, isTrue);
+      expect(changed.themeMode, ThemeMode.dark);
+      expect(changed.coachmarkSeen, isTrue);
 
       notifier.reset();
       expect(container.read(userSettingsProvider), const UserSettings());
@@ -114,59 +123,72 @@ void main() {
   group('WorkoutHistoryStore y estadísticas derivadas', () {
     final fixedNow = DateTime(2027, 1, 16, 18, 0); // sábado
 
-    test('precarga datos demo coherentes en español con al menos 3 PRs', () {
-      final store = WorkoutHistoryStore(now: () => fixedNow);
-      final sessions = store.state;
-      expect(sessions.length, greaterThanOrEqualTo(10));
-      final names = sessions.map((s) => s.routineName).toSet();
-      expect(names, contains('Rutina de Cuerpo Completo'));
-      expect(names, contains('Rutina de Cuádriceps'));
-      expect(names, contains('Rutina de Espalda y Bíceps'));
+    test(
+      'inicia vacío por defecto y loadDemoData carga sesiones demo coherentes en español con al menos 3 PRs',
+      () {
+        final store = WorkoutHistoryStore(now: () => fixedNow);
+        expect(store.state, isEmpty);
 
-      final records = computePersonalRecords(sessions);
-      expect(records.length, greaterThanOrEqualTo(3));
-      final squat = records.firstWhere(
-        (r) => r.exerciseName == 'Sentadilla con barra',
-      );
-      expect(squat.weightKg, 60.0);
-      expect(squat.previousWeightKg, 55.0);
-      expect(squat.improvementKg, 5.0);
-    });
+        store.loadDemoData();
+        final sessions = store.state;
+        expect(sessions, hasLength(11));
+        final names = sessions.map((s) => s.routineName).toSet();
+        expect(names, contains('Rutina de Cuerpo Completo'));
+        expect(names, contains('Rutina de Cuádriceps'));
+        expect(names, contains('Rutina de Espalda y Bíceps'));
 
-    test('addSession, removeSession, clearHistory y resetDemoData funcionan', () {
-      final store = WorkoutHistoryStore(now: () => fixedNow);
-      final initialCount = store.state.length;
+        final records = computePersonalRecords(sessions);
+        expect(records.length, greaterThanOrEqualTo(3));
+        final squat = records.firstWhere(
+          (r) => r.exerciseName == 'Sentadilla con barra',
+        );
+        expect(squat.weightKg, 60.0);
+        expect(squat.previousWeightKg, 55.0);
+        expect(squat.improvementKg, 5.0);
+      },
+    );
 
-      const newSession = WorkoutSummary(
-        routineName: 'Rutina Extra',
-        duration: Duration(minutes: 35),
-        completedSets: 8,
-        volume: 2400,
-        exercises: [
-          WorkoutSummaryExercise(
-            id: 'pectorals/barbell-bench-press',
-            name: 'Press de banca con barra',
-            completedSets: 4,
-            volume: 1600,
-          ),
-        ],
-        personalRecord: 50.0,
-        personalRecordExerciseName: 'Press de banca con barra',
-      );
-      store.addSession(newSession);
-      expect(store.state.length, initialCount + 1);
-      expect(store.state.first.routineName, 'Rutina Extra');
-      expect(store.state.first.completedAt, fixedNow);
+    test(
+      'addSession, removeSession, clearHistory, loadDemoData y resetDemoData funcionan',
+      () {
+        final store = WorkoutHistoryStore(now: () => fixedNow);
+        expect(store.state, isEmpty);
 
-      store.removeSession(store.state.first);
-      expect(store.state.length, initialCount);
+        store.loadDemoData();
+        final initialCount = store.state.length;
+        expect(initialCount, 11);
 
-      store.clearHistory();
-      expect(store.state, isEmpty);
+        const newSession = WorkoutSummary(
+          routineName: 'Rutina Extra',
+          duration: Duration(minutes: 35),
+          completedSets: 8,
+          volume: 2400,
+          exercises: [
+            WorkoutSummaryExercise(
+              id: 'pectorals/barbell-bench-press',
+              name: 'Press de banca con barra',
+              completedSets: 4,
+              volume: 1600,
+            ),
+          ],
+          personalRecord: 50.0,
+          personalRecordExerciseName: 'Press de banca con barra',
+        );
+        store.addSession(newSession);
+        expect(store.state.length, initialCount + 1);
+        expect(store.state.first.routineName, 'Rutina Extra');
+        expect(store.state.first.completedAt, fixedNow);
 
-      store.resetDemoData();
-      expect(store.state.length, initialCount);
-    });
+        store.removeSession(store.state.first);
+        expect(store.state.length, initialCount);
+
+        store.clearHistory();
+        expect(store.state, isEmpty);
+
+        store.resetDemoData();
+        expect(store.state.length, initialCount);
+      },
+    );
 
     test('calcula asistencia, racha y volumen por semana con fecha fija', () {
       final sessions = buildDemoWorkoutHistory(now: fixedNow);
@@ -188,66 +210,91 @@ void main() {
       expect(stats.personalRecordsCount, greaterThanOrEqualTo(3));
     });
 
-    test('previewEmptyData oculta historial, pesajes y estadísticas sin borrarlos', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+    test(
+      'previewEmptyData oculta historial, pesajes y estadísticas sin borrarlos',
+      () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
 
-      expect(container.read(visibleWorkoutHistoryProvider), isNotEmpty);
-      expect(container.read(visibleBodyWeightLogProvider), isNotEmpty);
-      expect(container.read(personalRecordsProvider), isNotEmpty);
-      expect(container.read(workoutStatsProvider).totalSessions, greaterThan(0));
+        expect(container.read(visibleWorkoutHistoryProvider), isEmpty);
+        expect(container.read(visibleBodyWeightLogProvider), isEmpty);
 
-      container.read(userSettingsProvider.notifier).setPreviewEmptyData(true);
+        container.read(workoutHistoryProvider.notifier).loadDemoData();
+        await container.read(bodyWeightLogProvider.notifier).loadDemoData();
 
-      expect(container.read(visibleWorkoutHistoryProvider), isEmpty);
-      expect(container.read(visibleBodyWeightLogProvider), isEmpty);
-      expect(container.read(personalRecordsProvider), isEmpty);
-      final emptyStats = container.read(workoutStatsProvider);
-      expect(emptyStats.totalSessions, 0);
-      expect(emptyStats.weeklyAttendance, 0);
-      expect(emptyStats.totalVolumeKg, 0);
-      expect(emptyStats.weeklyVolume, isEmpty);
-      // Los datos reales siguen intactos en los stores base.
-      expect(container.read(workoutHistoryProvider), isNotEmpty);
-      expect(container.read(bodyWeightLogProvider), isNotEmpty);
+        expect(container.read(visibleWorkoutHistoryProvider), isNotEmpty);
+        expect(container.read(visibleBodyWeightLogProvider), isNotEmpty);
+        expect(container.read(personalRecordsProvider), isNotEmpty);
+        expect(
+          container.read(workoutStatsProvider).totalSessions,
+          greaterThan(0),
+        );
 
-      container.read(userSettingsProvider.notifier).setPreviewEmptyData(false);
-      expect(container.read(visibleWorkoutHistoryProvider), isNotEmpty);
-      expect(container.read(visibleBodyWeightLogProvider), isNotEmpty);
-    });
+        container.read(userSettingsProvider.notifier).setPreviewEmptyData(true);
+
+        expect(container.read(visibleWorkoutHistoryProvider), isEmpty);
+        expect(container.read(visibleBodyWeightLogProvider), isEmpty);
+        expect(container.read(personalRecordsProvider), isEmpty);
+        final emptyStats = container.read(workoutStatsProvider);
+        expect(emptyStats.totalSessions, 0);
+        expect(emptyStats.weeklyAttendance, 0);
+        expect(emptyStats.totalVolumeKg, 0);
+        expect(emptyStats.weeklyVolume, isEmpty);
+        // Los datos reales siguen intactos en los stores base.
+        expect(container.read(workoutHistoryProvider), isNotEmpty);
+        expect(container.read(bodyWeightLogProvider), isNotEmpty);
+
+        container
+            .read(userSettingsProvider.notifier)
+            .setPreviewEmptyData(false);
+        expect(container.read(visibleWorkoutHistoryProvider), isNotEmpty);
+        expect(container.read(visibleBodyWeightLogProvider), isNotEmpty);
+      },
+    );
   });
 
   group('BodyWeightLogStore', () {
-    test('permite agregar, reemplazar el mismo día, eliminar y restablecer', () {
-      final fixedNow = DateTime(2027, 1, 14, 8, 0);
-      final store = BodyWeightLogStore(now: () => fixedNow);
-      final initialCount = store.state.length;
-      expect(store.state.first.weightKg, 78.0);
+    test(
+      'inicia vacío y permite cargar demo, agregar, reemplazar el mismo día, eliminar y restablecer',
+      () async {
+        final fixedNow = DateTime(2027, 1, 14, 8, 0);
+        final store = BodyWeightLogStore(now: () => fixedNow);
+        expect(store.state, isEmpty);
 
-      // Mismo día actualiza el registro existente.
-      store.addEntry(weightKg: 77.6, date: fixedNow, note: 'Actualizado');
-      expect(store.state.length, initialCount);
-      expect(store.state.first.weightKg, 77.6);
-      expect(store.state.first.note, 'Actualizado');
+        await store.loadDemoData();
+        final initialCount = store.state.length;
+        expect(initialCount, 8);
+        expect(store.state.first.weightKg, 78.0);
 
-      // Otro día inserta uno nuevo.
-      final yesterday = fixedNow.subtract(const Duration(days: 1));
-      store.addEntry(weightKg: 77.9, date: yesterday);
-      expect(store.state.length, initialCount + 1);
+        // Mismo día actualiza el registro existente.
+        await store.addEntry(
+          weightKg: 77.6,
+          date: fixedNow,
+          note: 'Actualizado',
+        );
+        expect(store.state.length, initialCount);
+        expect(store.state.first.weightKg, 77.6);
+        expect(store.state.first.note, 'Actualizado');
 
-      final addedId = store.state
-          .firstWhere((e) => e.date == yesterday)
-          .id;
-      store.removeEntry(addedId);
-      expect(store.state.length, initialCount);
+        // Otro día inserta uno nuevo.
+        final yesterday = fixedNow.subtract(const Duration(days: 1));
+        await store.addEntry(weightKg: 77.9, date: yesterday);
+        expect(store.state.length, initialCount + 1);
 
-      store.clear();
-      expect(store.state, isEmpty);
+        final addedId = store.state
+            .firstWhere((e) => e.date == yesterday)
+            .id;
+        await store.removeEntry(addedId);
+        expect(store.state.length, initialCount);
 
-      store.resetDemoData();
-      expect(store.state.length, initialCount);
-      expect(store.state.first.weightKg, 78.0);
-    });
+        await store.clear();
+        expect(store.state, isEmpty);
+
+        await store.resetDemoData();
+        expect(store.state.length, initialCount);
+        expect(store.state.first.weightKg, 78.0);
+      },
+    );
   });
 
   group('WorkoutSummary compatible hacia atrás', () {
