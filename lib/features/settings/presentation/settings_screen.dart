@@ -6,12 +6,15 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../core/database/app_bootstrap.dart';
+import '../../../core/media/exercise_media_cache.dart';
+import '../../../core/media/exercise_media_providers.dart';
 import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../history/data/history_store.dart';
 import '../../home/presentation/home_screen.dart';
 import '../../profile/data/profile_store.dart';
 import '../../profile/domain/user_profile.dart';
+import '../../routines/data/routines_store.dart';
 import '../../shell/presentation/gains_shell.dart';
 import 'quick_edit_setting_modal.dart';
 import 'settings_widgets.dart';
@@ -383,6 +386,65 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.read(homePreviewProvider.notifier).state = preview;
   }
 
+  List<String> _collectRoutineExerciseIds() {
+    final routines = ref.read(routinesProvider);
+    final uniqueIds = <String>{};
+    for (final routine in routines) {
+      for (final item in routine.exercises) {
+        final id = ExerciseMediaConfig.normalizeExerciseId(item.exercise.id);
+        if (id.isNotEmpty) {
+          uniqueIds.add(id);
+        }
+      }
+    }
+    return uniqueIds.toList(growable: false);
+  }
+
+  Future<void> _openDownloadRoutineMediaFlow() async {
+    final exerciseIds = _collectRoutineExerciseIds();
+    if (exerciseIds.isEmpty) {
+      _showFeedback('Crea o carga rutinas primero para descargar su material');
+      return;
+    }
+
+    final cache = ref.read(exerciseMediaCacheProvider);
+    await showDialog<MediaPrefetchProgress>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _RoutineMediaDownloadDialog(
+        exerciseIds: exerciseIds,
+        cache: cache,
+        onRefreshStats: () =>
+            ref.read(mediaCacheStatsProvider.notifier).refresh(),
+      ),
+    );
+  }
+
+  Future<void> _confirmClearMediaCache() async {
+    final stats =
+        ref.read(mediaCacheStatsProvider).valueOrNull ?? MediaCacheStats.empty;
+    if (stats.isEmpty) {
+      _showFeedback('La caché ya está vacía');
+      return;
+    }
+
+    final confirmed = await showGainsConfirmDialog(
+      context,
+      title: '¿Limpiar caché de ejercicios?',
+      message:
+          'Se borrarán las miniaturas y animaciones descargadas. Podrás volver a descargarlas cuando tengas conexión.',
+      confirmLabel: 'Limpiar',
+      variant: GainsConfirmVariant.danger,
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await ref.read(mediaCacheStatsProvider.notifier).clear();
+      if (mounted) _showFeedback('Caché de ejercicios limpiada');
+    } catch (_) {
+      if (mounted) _showFeedback('No se pudo limpiar la caché');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
@@ -391,6 +453,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final isDark = settings.themeMode == ThemeMode.dark;
     final homePreview = ref.watch(homePreviewProvider);
     final historyCount = ref.watch(workoutHistoryProvider).length;
+    final mediaStats =
+        ref.watch(mediaCacheStatsProvider).valueOrNull ?? MediaCacheStats.empty;
     final top = math.max(24.0, 48 - MediaQuery.viewPaddingOf(context).top);
 
     return ListView(
@@ -574,6 +638,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     .read(userSettingsProvider.notifier)
                     .setHapticFeedback(value),
               ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const SettingsSectionLabel('MATERIAL OFFLINE'),
+        const SizedBox(height: 12),
+        SettingsCard(
+          children: [
+            SettingsRow(
+              icon: HugeIcons.strokeRoundedDownload04,
+              label: 'Descargar rutinas',
+              value: mediaStats.isEmpty
+                  ? 'Sin descargar'
+                  : '${mediaStats.exerciseCount} ej. · ${mediaStats.formattedSize}',
+              onTap: _openDownloadRoutineMediaFlow,
+            ),
+            SettingsRow(
+              icon: HugeIcons.strokeRoundedClean,
+              label: 'Limpiar caché',
+              value: mediaStats.formattedSize,
+              onTap: _confirmClearMediaCache,
             ),
           ],
         ),
@@ -778,4 +863,305 @@ class _PreviewStateChip extends StatelessWidget {
       ),
     );
   }
+}
+
+enum _RoutineDownloadPhase { confirm, downloading, completed }
+
+class _RoutineMediaDownloadDialog extends StatefulWidget {
+  const _RoutineMediaDownloadDialog({
+    required this.exerciseIds,
+    required this.cache,
+    required this.onRefreshStats,
+  });
+
+  final List<String> exerciseIds;
+  final ExerciseMediaCache cache;
+  final Future<void> Function() onRefreshStats;
+
+  @override
+  State<_RoutineMediaDownloadDialog> createState() =>
+      _RoutineMediaDownloadDialogState();
+}
+
+class _RoutineMediaDownloadDialogState
+    extends State<_RoutineMediaDownloadDialog> {
+  _RoutineDownloadPhase _phase = _RoutineDownloadPhase.confirm;
+  late MediaPrefetchProgress _progress;
+
+  int get _exerciseCount => widget.exerciseIds.length;
+  int get _plannedFiles => _exerciseCount * 2;
+
+  @override
+  void initState() {
+    super.initState();
+    _progress = MediaPrefetchProgress(
+      completed: 0,
+      total: _plannedFiles,
+      downloaded: 0,
+      skipped: 0,
+      failed: 0,
+    );
+  }
+
+  Future<void> _startDownload() async {
+    if (_phase != _RoutineDownloadPhase.confirm) return;
+    setState(() {
+      _phase = _RoutineDownloadPhase.downloading;
+      _progress = MediaPrefetchProgress(
+        completed: 0,
+        total: _plannedFiles,
+        downloaded: 0,
+        skipped: 0,
+        failed: 0,
+      );
+    });
+
+    final result = await widget.cache.prefetchExercises(
+      widget.exerciseIds,
+      includeThumbnails: true,
+      includeAnimations: true,
+      onProgress: (progress) {
+        if (!mounted) return;
+        setState(() => _progress = progress);
+      },
+    );
+
+    await widget.onRefreshStats();
+    if (!mounted) return;
+    setState(() {
+      _progress = result;
+      _phase = _RoutineDownloadPhase.completed;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.gains;
+    final hasFailures = _progress.failed > 0;
+    final allFailed =
+        hasFailures && _progress.downloaded == 0 && _progress.skipped == 0;
+
+    final (icon, accent, badgeBg) = switch (_phase) {
+      _RoutineDownloadPhase.confirm || _RoutineDownloadPhase.downloading => (
+        HugeIcons.strokeRoundedDownload04,
+        p.primary,
+        p.primary.withValues(alpha: .12),
+      ),
+      _RoutineDownloadPhase.completed when allFailed => (
+        HugeIcons.strokeRoundedAlert02,
+        kSettingsDangerColor,
+        kSettingsDangerSoftBg,
+      ),
+      _RoutineDownloadPhase.completed when hasFailures => (
+        HugeIcons.strokeRoundedAlert02,
+        p.gold,
+        p.gold.withValues(alpha: .14),
+      ),
+      _RoutineDownloadPhase.completed => (
+        HugeIcons.strokeRoundedCheckmarkCircle02,
+        p.success,
+        p.success.withValues(alpha: .12),
+      ),
+    };
+
+    final title = switch (_phase) {
+      _RoutineDownloadPhase.confirm => 'Descargar material de rutinas',
+      _RoutineDownloadPhase.downloading => 'Descargando material',
+      _RoutineDownloadPhase.completed when allFailed => 'Sin conexión',
+      _RoutineDownloadPhase.completed when hasFailures => 'Descarga parcial',
+      _RoutineDownloadPhase.completed => 'Material listo sin conexión',
+    };
+
+    final message = switch (_phase) {
+      _RoutineDownloadPhase.confirm =>
+        'Se descargarán miniaturas y animaciones de $_exerciseCount '
+            '${_exerciseCount == 1 ? 'ejercicio' : 'ejercicios'} '
+            '($_plannedFiles archivos) de tus rutinas para entrenar sin conexión.',
+      _RoutineDownloadPhase.downloading =>
+        'Descargando ${_progress.completed} de ${_progress.total} archivos...',
+      _RoutineDownloadPhase.completed when allFailed =>
+        'No se pudo descargar el material (${_progress.failed} '
+            '${_progress.failed == 1 ? 'fallo' : 'fallos'}). '
+            'Verifica tu conexión e inténtalo de nuevo.',
+      _RoutineDownloadPhase.completed when hasFailures =>
+        'Material descargado: ${_progress.downloaded} nuevos, '
+            '${_progress.skipped} ya en caché. '
+            'No se pudieron descargar ${_progress.failed} '
+            '${_progress.failed == 1 ? 'archivo' : 'archivos'} por falta de conexión.',
+      _RoutineDownloadPhase.completed =>
+        'Material descargado: ${_progress.downloaded} nuevos, '
+            '${_progress.skipped} ya en caché.',
+    };
+
+    return PopScope(
+      canPop: _phase != _RoutineDownloadPhase.downloading,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: p.border),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x330f172a),
+                  blurRadius: 32,
+                  spreadRadius: -8,
+                  offset: Offset(0, 16),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: HugeIcon(icon: icon, color: accent, size: 24),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(title, style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 20 / 15,
+                    color: p.secondary,
+                  ),
+                ),
+                if (_phase == _RoutineDownloadPhase.downloading) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            value: _progress.fraction,
+                            minHeight: 8,
+                            backgroundColor: p.elevated,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              p.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${(_progress.fraction * 100).round()}%',
+                        style: TextStyle(
+                          fontFamily: 'Space Mono',
+                          fontSize: 12,
+                          height: 16 / 12,
+                          fontWeight: FontWeight.w700,
+                          color: p.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_phase == _RoutineDownloadPhase.confirm) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _MediaDialogButton(
+                          label: 'Cancelar',
+                          background: p.elevated,
+                          foreground: p.text,
+                          borderColor: p.border,
+                          onTap: () => Navigator.of(context).pop(),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _MediaDialogButton(
+                          label: 'Descargar',
+                          background: p.primary,
+                          foreground: Colors.white,
+                          onTap: _startDownload,
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else if (_phase == _RoutineDownloadPhase.completed) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: _MediaDialogButton(
+                      label: 'Listo',
+                      background: p.primary,
+                      foreground: Colors.white,
+                      onTap: () => Navigator.of(context).pop(_progress),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MediaDialogButton extends StatelessWidget {
+  const _MediaDialogButton({
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+    this.borderColor,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+  final Color? borderColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: background,
+    borderRadius: BorderRadius.circular(12),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: borderColor == null ? null : Border.all(color: borderColor!),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'DM Sans',
+            fontSize: 16,
+            height: 22 / 16,
+            fontWeight: FontWeight.w600,
+            color: foreground,
+          ),
+        ),
+      ),
+    ),
+  );
 }
