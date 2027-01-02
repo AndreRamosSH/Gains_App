@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../core/media/exercise_media_config.dart';
+import '../../../design_system/exercise_media_view.dart';
 import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../../design_system/load_graphic.dart';
@@ -664,60 +666,36 @@ class _ExercisePanel extends StatelessWidget {
                     hapticFeedback: hapticFeedback,
                     isPr: isPr,
                   )
+                : exercise.imageAsset == null
+                ? ExerciseMediaView(
+                    key: const ValueKey('technique'),
+                    exerciseId: exercise.id,
+                    kind: ExerciseMediaKind.animation,
+                    equipment: exercise.equipment,
+                    width: double.infinity,
+                    height: 148,
+                    borderRadius: 24,
+                    fit: BoxFit.contain,
+                    showOfflineHint: true,
+                  )
                 : Container(
                     key: const ValueKey('technique'),
                     width: double.infinity,
                     height: 148,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: exercise.imageAsset != null
-                          ? Colors.white
-                          : p.elevated,
+                      color: Colors.white,
                       border: Border.all(color: p.border),
                       borderRadius: BorderRadius.circular(24),
                     ),
-                    child: exercise.imageAsset == null
-                        ? Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: p.card,
-                                  border: Border.all(color: p.border),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Center(
-                                  child: HugeIcon(
-                                    icon: HugeIcons.strokeRoundedWeight,
-                                    color: p.primary,
-                                    size: 22,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                'Material visual pendiente para ${exercise.name}',
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: p.secondary,
-                                  fontSize: 13,
-                                  height: 18 / 13,
-                                ),
-                              ),
-                            ],
-                          )
-                        : Center(
-                            child: Image.asset(
-                              exercise.imageAsset!,
-                              width: 140,
-                              height: 140,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
+                    child: Center(
+                      child: Image.asset(
+                        exercise.imageAsset!,
+                        width: 140,
+                        height: 140,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
           ),
           const SizedBox(height: 12),
