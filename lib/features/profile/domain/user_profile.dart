@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import '../../onboarding/presentation/onboarding_flow.dart';
 
@@ -110,7 +110,7 @@ String _withThousands(int value) {
   return negative ? '-$buffer' : buffer.toString();
 }
 
-/// Perfil de usuario en memoria, compatible con [OnboardingProfile].
+/// Perfil de usuario persistido localmente, compatible con [OnboardingProfile].
 @immutable
 class UserProfile {
   const UserProfile({
@@ -121,9 +121,13 @@ class UserProfile {
     required this.weightKg,
     required this.targetWeightKg,
     required this.trainingDays,
+    this.membershipExpiry = '28 OCT',
   });
 
-  factory UserProfile.fromOnboarding(OnboardingProfile profile) => UserProfile(
+  factory UserProfile.fromOnboarding(
+    OnboardingProfile profile, {
+    String membershipExpiry = '28 OCT',
+  }) => UserProfile(
     name: profile.name,
     avatar: profile.avatar,
     age: profile.age,
@@ -131,6 +135,7 @@ class UserProfile {
     weightKg: profile.weightKg,
     targetWeightKg: profile.targetWeightKg,
     trainingDays: profile.trainingDays,
+    membershipExpiry: membershipExpiry,
   );
 
   static const demo = UserProfile(
@@ -141,6 +146,7 @@ class UserProfile {
     weightKg: 78.0,
     targetWeightKg: 70.0,
     trainingDays: 4,
+    membershipExpiry: '28 OCT',
   );
 
   final String name;
@@ -150,6 +156,7 @@ class UserProfile {
   final double weightKg;
   final double targetWeightKg;
   final int trainingDays;
+  final String membershipExpiry;
 
   bool get isFemaleAvatar => avatar == 'Femenino';
 
@@ -179,6 +186,7 @@ class UserProfile {
     double? weightKg,
     double? targetWeightKg,
     int? trainingDays,
+    String? membershipExpiry,
   }) => UserProfile(
     name: name ?? this.name,
     avatar: avatar ?? this.avatar,
@@ -187,6 +195,7 @@ class UserProfile {
     weightKg: weightKg ?? this.weightKg,
     targetWeightKg: targetWeightKg ?? this.targetWeightKg,
     trainingDays: trainingDays ?? this.trainingDays,
+    membershipExpiry: membershipExpiry ?? this.membershipExpiry,
   );
 
   @override
@@ -200,7 +209,8 @@ class UserProfile {
           heightCm == other.heightCm &&
           weightKg == other.weightKg &&
           targetWeightKg == other.targetWeightKg &&
-          trainingDays == other.trainingDays;
+          trainingDays == other.trainingDays &&
+          membershipExpiry == other.membershipExpiry;
 
   @override
   int get hashCode => Object.hash(
@@ -211,10 +221,11 @@ class UserProfile {
     weightKg,
     targetWeightKg,
     trainingDays,
+    membershipExpiry,
   );
 }
 
-/// Preferencias y ajustes locales en memoria del usuario.
+/// Preferencias y ajustes locales del usuario.
 @immutable
 class UserSettings {
   const UserSettings({
@@ -223,6 +234,8 @@ class UserSettings {
     this.autoStartRest = true,
     this.hapticFeedback = true,
     this.previewEmptyData = false,
+    this.themeMode = ThemeMode.light,
+    this.coachmarkSeen = false,
   }) : assert(restTimerSeconds >= 0);
 
   final WeightUnit weightUnit;
@@ -230,6 +243,8 @@ class UserSettings {
   final bool autoStartRest;
   final bool hapticFeedback;
   final bool previewEmptyData;
+  final ThemeMode themeMode;
+  final bool coachmarkSeen;
 
   UserSettings copyWith({
     WeightUnit? weightUnit,
@@ -237,12 +252,16 @@ class UserSettings {
     bool? autoStartRest,
     bool? hapticFeedback,
     bool? previewEmptyData,
+    ThemeMode? themeMode,
+    bool? coachmarkSeen,
   }) => UserSettings(
     weightUnit: weightUnit ?? this.weightUnit,
     restTimerSeconds: restTimerSeconds ?? this.restTimerSeconds,
     autoStartRest: autoStartRest ?? this.autoStartRest,
     hapticFeedback: hapticFeedback ?? this.hapticFeedback,
     previewEmptyData: previewEmptyData ?? this.previewEmptyData,
+    themeMode: themeMode ?? this.themeMode,
+    coachmarkSeen: coachmarkSeen ?? this.coachmarkSeen,
   );
 
   @override
@@ -254,7 +273,9 @@ class UserSettings {
           restTimerSeconds == other.restTimerSeconds &&
           autoStartRest == other.autoStartRest &&
           hapticFeedback == other.hapticFeedback &&
-          previewEmptyData == other.previewEmptyData;
+          previewEmptyData == other.previewEmptyData &&
+          themeMode == other.themeMode &&
+          coachmarkSeen == other.coachmarkSeen;
 
   @override
   int get hashCode => Object.hash(
@@ -263,5 +284,7 @@ class UserSettings {
     autoStartRest,
     hapticFeedback,
     previewEmptyData,
+    themeMode,
+    coachmarkSeen,
   );
 }
