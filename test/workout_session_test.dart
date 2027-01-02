@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,7 +44,8 @@ void main() {
       c.finish();
       expect(c.summary.completedSets, 1);
       expect(c.summary.volume, 400);
-      expect(c.summary.personalRecord, 40);
+      // Empatar previousWeight (40 == 40) no cuenta como nuevo PR.
+      expect(c.summary.personalRecord, isNull);
     },
   );
 
@@ -354,6 +356,10 @@ void main() {
       );
       expect(c.showLoad, isFalse);
       expect(container.read(workoutCoachmarkSeenProvider), isTrue);
+      final settings = container.read(userSettingsProvider);
+      expect(settings.homeCoachmarkSeen, isTrue);
+      expect(settings.coachmarkSeen, isTrue);
+      expect(settings.progressCoachmarkSeen, isTrue);
 
       await tester.pumpWidget(const SizedBox.shrink());
       c.dispose();
@@ -913,6 +919,523 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       c1.dispose();
+    },
+  );
+
+  test(
+    'removeSet/insertSet preservan IDs estables, aplican guardia de 1 serie y desmarcan serie al invalidar entrada',
+    () {
+      final c = WorkoutSessionController(
+        routineName: 'Espalda',
+        exercises: [
+          const WorkoutExercise(
+            id: 'bench',
+            name: 'Press de banca',
+            muscle: 'Pecho',
+            equipment: 'Barra',
+            sets: 3,
+            reps: 10,
+            weight: 60,
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+
+      final ids = c.current.sets.map((s) => s.id).toSet();
+      expect(ids, hasLength(3));
+
+      c.editSet(0, weight: 60, reps: 10);
+      c.editSet(1, weight: 70, reps: 8);
+      c.editSet(2, weight: 80, reps: 6);
+
+      // Invalidar peso o reps de una serie completada la desmarca.
+      expect(c.toggleSet(0, autoStartRest: false), isTrue);
+      expect(c.current.sets[0].completed, isTrue);
+      c.editWeightInput(0, '');
+      expect(c.current.sets[0].weightValid, isFalse);
+      expect(c.current.sets[0].completed, isFalse);
+
+      c.editWeightInput(0, '60');
+      expect(c.toggleSet(0, autoStartRest: false), isTrue);
+      c.editRepsInput(0, '0');
+      expect(c.current.sets[0].repsValid, isFalse);
+      expect(c.current.sets[0].completed, isFalse);
+
+      // Eliminar serie intermedia actualiza stateRevision y conserva las demás.
+      final revBefore = c.stateRevision;
+      final removed = c.current.sets[1];
+      expect(c.removeSet(-1), isFalse);
+      expect(c.removeSet(99), isFalse);
+      expect(c.removeSet(1), isTrue);
+      expect(c.stateRevision, revBefore + 1);
+      expect(c.current.sets, hasLength(2));
+      expect(c.current.sets.map((s) => s.weight).toList(), [60, 80]);
+
+      // insertSet restaura la serie eliminada sin duplicar.
+      c.insertSet(1, removed);
+      expect(c.current.sets, hasLength(3));
+      expect(c.current.sets[1].id, removed.id);
+      expect(c.current.sets[1].weight, 70);
+      c.insertSet(1, removed);
+      expect(c.current.sets, hasLength(3));
+
+      // Guardia de mínimo 1 serie.
+      expect(c.removeSet(2), isTrue);
+      expect(c.removeSet(1), isTrue);
+      expect(c.current.sets, hasLength(1));
+      expect(c.removeSet(0), isFalse);
+      expect(c.current.sets, hasLength(1));
+    },
+  );
+
+  test(
+    'cálculo de PR exige > estricto con previousWeight y registra PR inicial cuando previousWeight es null',
+    () {
+      // 1. previousWeight != null: empate no cuenta, superar sí cuenta.
+      final withPrev = WorkoutSessionController(
+        routineName: 'Pecho',
+        exercises: [
+          const WorkoutExercise(
+            id: 'bench',
+            name: 'Press de banca',
+            muscle: 'Pecho',
+            equipment: 'Barra',
+            sets: 2,
+            reps: 8,
+            weight: 80,
+            previousWeight: 80,
+          ),
+        ],
+      );
+      addTearDown(withPrev.dispose);
+      withPrev.toggleSet(0, autoStartRest: false);
+      expect(withPrev.summary.personalRecord, isNull);
+
+      withPrev.editSet(1, weight: 82.5);
+      withPrev.toggleSet(1, autoStartRest: false);
+      expect(withPrev.summary.personalRecord, 82.5);
+      expect(withPrev.summary.personalRecordExerciseName, 'Press de banca');
+
+      // 2. previousWeight == null: peso 0 no genera PR, mayor peso > 0 sí.
+      final withoutPrev = WorkoutSessionController(
+        routineName: 'Propia',
+        exercises: [
+          const WorkoutExercise(
+            id: 'custom-bench',
+            name: 'Press propio',
+            muscle: 'Pecho',
+            equipment: 'Barra',
+            sets: 3,
+            reps: 8,
+            weight: 0,
+            previousWeight: null,
+          ),
+        ],
+      );
+      addTearDown(withoutPrev.dispose);
+      withoutPrev.toggleSet(0, autoStartRest: false);
+      expect(withoutPrev.summary.personalRecord, isNull);
+
+      withoutPrev.editSet(1, weight: 60);
+      withoutPrev.toggleSet(1, autoStartRest: false);
+      withoutPrev.editSet(2, weight: 75);
+      withoutPrev.toggleSet(2, autoStartRest: false);
+      expect(withoutPrev.summary.personalRecord, 75);
+      expect(withoutPrev.summary.personalRecordExerciseName, 'Press propio');
+    },
+  );
+
+  testWidgets(
+    'eliminar serie intermedia no recicla TextFormField, soporta Deshacer y respeta guardia de 1 serie en 320/393 px',
+    (tester) async {
+      for (final size in const [Size(320, 568), Size(393, 852)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        final c = WorkoutSessionController(
+          routineName: 'Pecho',
+          exercises: [
+            const WorkoutExercise(
+              id: 'bench',
+              name: 'Press de banca',
+              muscle: 'Pecho',
+              equipment: 'Barra',
+              sets: 3,
+              reps: 10,
+              weight: 40,
+            ),
+          ],
+        );
+        c.editSet(0, weight: 40, reps: 10);
+        c.editSet(1, weight: 50, reps: 8);
+        c.editSet(2, weight: 60, reps: 6);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GainsTheme.light,
+            home: WorkoutScreen(
+              controller: c,
+              onMinimize: () {},
+              onDiscard: () {},
+              onSave: (_) {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'initial size=$size');
+
+        // Eliminar serie intermedia (índice 1: 50.0 × 8).
+        final removeMiddle = find.byKey(const ValueKey('remove-set-1'));
+        await tester.scrollUntilVisible(
+          removeMiddle,
+          120,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(removeMiddle);
+        await tester.pumpAndSettle();
+
+        expect(c.current.sets, hasLength(2));
+        final fieldsAfterDelete = tester
+            .widgetList<TextFormField>(find.byType(TextFormField))
+            .map((f) => f.initialValue)
+            .toList();
+        expect(fieldsAfterDelete, ['40.0', '10', '60.0', '6']);
+        expect(find.text('Serie 2 eliminada'), findsOneWidget);
+        expect(find.text('Deshacer'), findsOneWidget);
+
+        // Deshacer restaura la serie 50.0 × 8 en su posición original.
+        await tester.tap(find.text('Deshacer'));
+        await tester.pumpAndSettle();
+        expect(c.current.sets, hasLength(3));
+        final fieldsAfterUndo = tester
+            .widgetList<TextFormField>(find.byType(TextFormField))
+            .map((f) => f.initialValue)
+            .toList();
+        expect(fieldsAfterUndo, ['40.0', '10', '50.0', '8', '60.0', '6']);
+
+        // Eliminar hasta quedar con 1 serie oculta el botón eliminar.
+        await tester.tap(find.byKey(const ValueKey('remove-set-2')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('remove-set-1')));
+        await tester.pumpAndSettle();
+        expect(c.current.sets, hasLength(1));
+        expect(find.byKey(const ValueKey('remove-set-0')), findsNothing);
+        expect(tester.takeException(), isNull, reason: 'final size=$size');
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        c.dispose();
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
+
+  testWidgets(
+    'REPS bloquea decimales (allowDecimal: false) mientras peso sí acepta decimales',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final c = WorkoutSessionController(
+        routineName: 'Pecho',
+        exercises: [
+          const WorkoutExercise(
+            id: 'bench',
+            name: 'Press de banca',
+            muscle: 'Pecho',
+            equipment: 'Barra',
+            sets: 1,
+            reps: 10,
+            weight: 60,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GainsTheme.light,
+          home: WorkoutScreen(
+            controller: c,
+            onMinimize: () {},
+            onDiscard: () {},
+            onSave: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final fields = find.byType(TextFormField);
+      final weightField = fields.at(0);
+      final repsField = fields.at(1);
+
+      // Peso acepta decimal.
+      await tester.ensureVisible(weightField);
+      await tester.enterText(weightField, '82.5');
+      await tester.pump();
+      expect(c.current.sets.first.weight, 82.5);
+
+      // REPS filtra puntos y comas y usa teclado entero.
+      final repsEditable = tester.widget<EditableText>(
+        find.descendant(of: repsField, matching: find.byType(EditableText)),
+      );
+      expect(repsEditable.keyboardType, TextInputType.number);
+      await tester.enterText(repsField, '12.5');
+      await tester.pump();
+      expect(repsEditable.controller.text, '125');
+      expect(c.current.sets.first.reps, 125);
+      expect(c.current.sets.first.repsValid, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      c.dispose();
+    },
+  );
+
+  testWidgets(
+    'GainsLoadGraphic formatea 31.25 kg por lado sin redondear a 31.3 y limpia enteros',
+    (tester) async {
+      Future<void> pumpBarbell(double kg) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GainsTheme.light,
+            home: Scaffold(
+              body: Center(
+                child: GainsLoadGraphic(
+                  equipment: 'Barra',
+                  weight: kg,
+                  unit: WeightUnit.kg,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pumpBarbell(82.5);
+      expect(find.text('31.25 kg por lado'), findsOneWidget);
+      expect(find.text('31.3 kg por lado'), findsNothing);
+
+      await pumpBarbell(40);
+      expect(find.text('10 kg por lado'), findsOneWidget);
+
+      await pumpBarbell(45);
+      expect(find.text('12.5 kg por lado'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'modal de descanso muestra Minimizar sin truncar en 393 px y diálogo de finalizar distingue sesión completa',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final c = WorkoutSessionController(
+        routineName: 'Espalda',
+        exercises: [
+          const WorkoutExercise(
+            id: 'lats/cable-pulldown',
+            name: 'Jalón al pecho',
+            muscle: 'Espalda',
+            equipment: 'Polea',
+            sets: 1,
+            reps: 10,
+            weight: 45,
+            previousWeight: 40,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: GainsTheme.light,
+          home: WorkoutScreen(
+            controller: c,
+            onMinimize: () {},
+            onDiscard: () {},
+            onSave: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Al completar la única serie se abre el descanso.
+      await tester.ensureVisible(find.byTooltip('Completar serie 1'));
+      await tester.tap(find.byTooltip('Completar serie 1'));
+      await tester.pumpAndSettle();
+
+      final minimizeButtonRect = tester.getRect(
+        find.ancestor(
+          of: find.text('Minimizar'),
+          matching: find.byType(InkWell),
+        ),
+      );
+      final minimizeParagraph = tester.renderObject<RenderParagraph>(
+        find.text('Minimizar'),
+      );
+      final skipParagraph = tester.renderObject<RenderParagraph>(
+        find.text('Omitir descanso'),
+      );
+      // Con 393 px, el botón Minimizar tiene >= 115 px (antes ~96 px truncaba).
+      expect(minimizeButtonRect.width, greaterThanOrEqualTo(115));
+      expect(minimizeParagraph.didExceedMaxLines, isFalse);
+      expect(skipParagraph.didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Omitir descanso'));
+      await tester.pumpAndSettle();
+
+      // Con todas las series completadas, el diálogo muestra copy positivo '¿Finalizar entrenamiento?'.
+      await tester.tap(find.text('Finalizar entrenamiento'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Finalizar entrenamiento?'), findsOneWidget);
+      expect(find.text('Finalizar'), findsOneWidget);
+      expect(find.text('¿Terminar entrenamiento antes?'), findsNothing);
+
+      await tester.tap(find.text('Finalizar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¡Entreno Finalizado!'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      c.dispose();
+    },
+  );
+
+  testWidgets(
+    'resumen intercepta Atrás con PopScope, bloquea guardar con 0 series, muestra <1 min y racha mínima 1 sem',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // 1. Sesión vacía (0 series completadas): bloquea Guardar, muestra <1 min y PopScope abre descarte.
+      var now = DateTime(2027, 1, 2, 10, 0, 0);
+      final emptyController = WorkoutSessionController(
+        routineName: 'Vacía',
+        exercises: [exercise],
+        now: () => now,
+      );
+      now = now.add(const Duration(seconds: 25));
+      emptyController.finish();
+
+      WorkoutSummary? saved;
+      var discarded = false;
+      final navKey = GlobalKey<NavigatorState>();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navKey,
+          theme: GainsTheme.light,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (routeContext) => WorkoutScreen(
+                      controller: emptyController,
+                      onMinimize: () => Navigator.pop(routeContext),
+                      onSave: (summary) {
+                        saved = summary;
+                        Navigator.pop(routeContext);
+                      },
+                      onDiscard: () {
+                        discarded = true;
+                        Navigator.pop(routeContext);
+                      },
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('<1 min'), findsOneWidget);
+      expect(find.text('0 min'), findsNothing);
+      expect(
+        find.text('Completa al menos una serie para guardar'),
+        findsOneWidget,
+      );
+
+      // Tocar Guardar en Historial no guarda sesiones vacías.
+      await tester.tap(find.text('Guardar en Historial'));
+      await tester.pumpAndSettle();
+      expect(saved, isNull);
+      expect(find.text('¡Entreno Finalizado!'), findsOneWidget);
+
+      // Pulsar Atrás (maybePop) no cierra silenciosamente: abre diálogo de descarte.
+      await navKey.currentState!.maybePop();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('workout-discard-dialog')),
+        findsOneWidget,
+      );
+      expect(find.text('¿Descartar entrenamiento?'), findsOneWidget);
+      expect(discarded, isFalse);
+
+      await tester.tap(find.text('Descartar'));
+      await tester.pumpAndSettle();
+      expect(discarded, isTrue);
+      expect(find.text('Abrir'), findsOneWidget);
+
+      emptyController.dispose();
+
+      // 2. Primera sesión real con 1 serie completada en historial vacío muestra racha mínima '1 sem'.
+      final container = ProviderContainer(
+        overrides: [
+          workoutHistoryProvider.overrideWith(
+            (ref) => WorkoutHistoryStore(initial: const []),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final firstReal = WorkoutSessionController(
+        routineName: 'Primera sesión',
+        exercises: [exercise],
+        now: () => now,
+      );
+      firstReal.toggleSet(0, autoStartRest: false);
+      now = now.add(const Duration(seconds: 30));
+      firstReal.finish();
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: GainsTheme.dark,
+            home: WorkoutScreen(
+              controller: firstReal,
+              onMinimize: () {},
+              onDiscard: () {},
+              onSave: (summary) => saved = summary,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('<1 min'), findsOneWidget);
+      expect(find.text('1 sem'), findsOneWidget);
+      expect(
+        find.text('Completa al menos una serie para guardar'),
+        findsNothing,
+      );
+      await tester.tap(find.text('Guardar en Historial'));
+      await tester.pumpAndSettle();
+      expect(saved?.completedSets, 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      firstReal.dispose();
     },
   );
 }
