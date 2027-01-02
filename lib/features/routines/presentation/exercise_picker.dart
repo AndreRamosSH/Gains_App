@@ -519,7 +519,7 @@ class _FilterDialogState extends State<_FilterDialog> {
                       }),
                       borderRadius: BorderRadius.circular(12),
                       child: Container(
-                        height: 52,
+                        height: 48,
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
@@ -540,12 +540,19 @@ class _FilterDialogState extends State<_FilterDialog> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(context, (
-                        muscle: muscle,
-                        equipment: equipment,
-                      )),
-                      child: const Text('Ver ejercicios'),
+                    child: SizedBox(
+                      height: 48,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                        onPressed: () => Navigator.pop(context, (
+                          muscle: muscle,
+                          equipment: equipment,
+                        )),
+                        child: const Text('Ver ejercicios'),
+                      ),
                     ),
                   ),
                 ],

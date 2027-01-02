@@ -1,4 +1,4 @@
-/// Modelos de la vista previa. No persisten ni dependen de red.
+/// Modelos de dominio para ejercicios y rutinas de entrenamiento.
 class Exercise {
   const Exercise({
     required this.id,

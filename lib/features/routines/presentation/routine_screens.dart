@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
+import '../../profile/data/profile_store.dart';
 import '../data/routines_store.dart';
 import '../domain/routine_models.dart';
 import 'configure_exercise.dart';
@@ -90,7 +92,7 @@ class TrainingScreen extends ConsumerWidget {
                       Text(
                         routines.isEmpty
                             ? 'COMIENZA TU CAMINO'
-                            : 'NO PAIN NO GAIN',
+                            : 'ORGANIZA TUS RUTINAS',
                         style: TextStyle(fontSize: 14, color: p.secondary),
                       ),
                     ],
@@ -354,16 +356,34 @@ class RoutineDetailScreen extends ConsumerWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: routine.exercises.isEmpty
-                          ? null
-                          : () => onStart(routine),
-                      child: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedPlay,
-                        color: Colors.white,
-                        size: 24,
+                  child: Semantics(
+                    button: true,
+                    label: 'Iniciar entrenamiento',
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: routine.exercises.isEmpty
+                            ? null
+                            : () => onStart(routine),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedPlay,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                            SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'Iniciar entrenamiento',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -403,22 +423,116 @@ class _SummaryLabel extends StatelessWidget {
   }
 }
 
-class RoutineEditorScreen extends StatefulWidget {
+class RoutineEditorScreen extends ConsumerStatefulWidget {
   const RoutineEditorScreen({super.key, this.initial});
   final Routine? initial;
   @override
-  State<RoutineEditorScreen> createState() => _RoutineEditorScreenState();
+  ConsumerState<RoutineEditorScreen> createState() =>
+      _RoutineEditorScreenState();
 }
 
-class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
+class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
   late final name = TextEditingController(text: widget.initial?.name ?? '');
   late List<String> focus = [...?widget.initial?.focus];
   late List<RoutineExercise> exercises = [...?widget.initial?.exercises];
   String? error;
+  bool _allowPop = false;
+  bool _isConfirmingDiscard = false;
+
+  @override
+  void initState() {
+    super.initState();
+    name.addListener(_onNameChanged);
+  }
+
+  void _onNameChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    name.removeListener(_onNameChanged);
     name.dispose();
     super.dispose();
+  }
+
+  bool get _hasContent =>
+      name.text.trim().isNotEmpty || focus.isNotEmpty || exercises.isNotEmpty;
+
+  bool get _hasUnsavedChanges {
+    final initial = widget.initial;
+    if (initial == null) return _hasContent;
+    if (name.text.trim() != initial.name.trim()) return true;
+    if (focus.length != initial.focus.length) return true;
+    for (var i = 0; i < focus.length; i++) {
+      if (focus[i] != initial.focus[i]) return true;
+    }
+    if (exercises.length != initial.exercises.length) return true;
+    for (var i = 0; i < exercises.length; i++) {
+      final a = exercises[i];
+      final b = initial.exercises[i];
+      if (a.exercise.id != b.exercise.id ||
+          a.sets != b.sets ||
+          a.reps != b.reps ||
+          (a.weight - b.weight).abs() > 0.0001 ||
+          a.restSeconds != b.restSeconds ||
+          a.loadType != b.loadType) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _handleBack() async {
+    if (!_hasUnsavedChanges) {
+      Navigator.pop(context);
+      return;
+    }
+    if (_isConfirmingDiscard) return;
+    _isConfirmingDiscard = true;
+    try {
+      final discard = await showGainsConfirmDialog(
+        context,
+        dialogKey: const ValueKey('discard-routine-confirm-dialog'),
+        title: '¿Descartar cambios?',
+        message:
+            'Tienes cambios sin guardar en esta rutina. Si sales ahora, se perderán.',
+        confirmLabel: 'Descartar',
+        cancelLabel: 'Seguir editando',
+        variant: GainsConfirmVariant.danger,
+      );
+      if (discard && mounted) {
+        setState(() => _allowPop = true);
+        Navigator.pop(context);
+      }
+    } finally {
+      _isConfirmingDiscard = false;
+    }
+  }
+
+  Future<void> _confirmClear() async {
+    if (!_hasContent) {
+      if (error != null) setState(() => error = null);
+      return;
+    }
+    final ok = await showGainsConfirmDialog(
+      context,
+      dialogKey: const ValueKey('clear-routine-confirm-dialog'),
+      title: '¿Limpiar rutina?',
+      message:
+          'Se borrarán el nombre, los enfoques seleccionados y los ejercicios añadidos.',
+      confirmLabel: 'Limpiar',
+      cancelLabel: 'Cancelar',
+      variant: GainsConfirmVariant.danger,
+    );
+    if (ok && mounted) {
+      setState(() {
+        name.clear();
+        focus.clear();
+        exercises.clear();
+        error = null;
+      });
+    }
   }
 
   Future<void> addExercises() async {
@@ -427,11 +541,15 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
       alreadyAdded: exercises.map((e) => e.exercise.id).toSet(),
     );
     if (chosen != null && mounted) {
+      final defaultRestSeconds = ref
+          .read(userSettingsProvider)
+          .restTimerSeconds;
       setState(() {
         exercises.addAll(
           chosen.map(
             (e) => RoutineExercise(
               exercise: e,
+              restSeconds: defaultRestSeconds,
               loadType: switch (e.equipment) {
                 'cable' => 'Polea',
                 'machine' || 'lever' || 'smith' => 'Máquina',
@@ -469,7 +587,13 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    return Scaffold(
+    return PopScope(
+      canPop: _allowPop || !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        unawaited(_handleBack());
+      },
+      child: Scaffold(
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 393),
@@ -487,7 +611,7 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
                           child: GainsIconButton(
                             icon: HugeIcons.strokeRoundedArrowLeft01,
                             label: 'Volver',
-                            onTap: () => Navigator.pop(context),
+                            onTap: _handleBack,
                           ),
                         ),
                       ),
@@ -504,32 +628,30 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
                       ),
                       SizedBox(
                         width: 68,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            style: TextButton.styleFrom(
-                              foregroundColor: p.secondary,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 8,
+                        child: widget.initial != null
+                            ? const SizedBox.shrink()
+                            : Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: p.secondary,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 8,
+                                    ),
+                                    minimumSize: const Size(0, 40),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    textStyle: const TextStyle(
+                                      fontFamily: 'DM Sans',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  onPressed: _confirmClear,
+                                  child: const Text('Limpiar'),
+                                ),
                               ),
-                              minimumSize: const Size(0, 40),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              textStyle: const TextStyle(
-                                fontFamily: 'DM Sans',
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            onPressed: () => setState(() {
-                              name.clear();
-                              focus.clear();
-                              exercises.clear();
-                              error = null;
-                            }),
-                            child: const Text('Limpiar'),
-                          ),
-                        ),
                       ),
                     ],
                   ),
@@ -603,6 +725,7 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
                                   'Brazos',
                                   'Hombros',
                                   'Core',
+                                  'Cardio',
                                   'Full Body',
                                 ])
                                   SizedBox(
@@ -611,9 +734,10 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
                                       'Espalda' => 76,
                                       'Piernas' => 75,
                                       'Brazos' => 70,
-                                      'Hombros' => 80,
-                                      'Core' => 60,
-                                      _ => 90,
+                                      'Hombros' => 76,
+                                      'Core' => 56,
+                                      'Cardio' => 64,
+                                      _ => 86,
                                     },
                                     child: Semantics(
                                       button: true,
@@ -818,6 +942,7 @@ class _RoutineEditorScreenState extends State<RoutineEditorScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

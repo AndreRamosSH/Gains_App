@@ -50,8 +50,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Timer? splashTimer;
   bool nameError = false;
   String avatar = 'Masculino';
-  int age = 23, height = 176, days = 4;
-  double weight = 78, targetWeight = 70;
+  int age = 25, height = 170;
+  int? days;
+  double weight = 70.0, targetWeight = 70.0;
+  bool _targetWeightEdited = false;
 
   @override
   void initState() {
@@ -75,6 +77,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       setState(() => nameError = true);
       return;
     }
+    if (step == 11 && days == null) {
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     if (step == 11) {
       widget.onCompleted(
@@ -85,11 +90,16 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           heightCm: height,
           weightKg: double.parse(weight.toStringAsFixed(1)),
           targetWeightKg: double.parse(targetWeight.toStringAsFixed(1)),
-          trainingDays: days,
+          trainingDays: days!,
         ),
       );
     } else {
-      setState(() => step++);
+      setState(() {
+        if (step == 9 && !_targetWeightEdited) {
+          targetWeight = weight;
+        }
+        step++;
+      });
     }
   }
 
@@ -228,7 +238,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
               maxLength: 50,
               decoration: InputDecoration(
                 counterText: '',
-                hintText: 'André',
+                hintText: 'Tu nombre',
                 errorText: nameError
                     ? 'Escribe tu nombre para continuar'
                     : null,
@@ -285,7 +295,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         ),
         5 => _WeightPicker(
           value: targetWeight,
-          onChanged: (v) => setState(() => targetWeight = v),
+          onChanged: (v) => setState(() {
+            _targetWeightEdited = true;
+            targetWeight = v;
+          }),
           delta: targetWeight - weight,
         ),
         _ => _DaysPicker(
@@ -295,7 +308,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       },
       footer: _PrimaryButton(
         label: i == 6 ? 'Comenzar a entrenar' : 'Continuar',
-        onPressed: _continue,
+        onPressed: i == 6 && days == null ? null : _continue,
       ),
     );
   }
@@ -325,6 +338,7 @@ TextStyle _metric(BuildContext context) => TextStyle(
   fontFamily: 'Space Mono',
   color: _p(context).text,
   fontWeight: FontWeight.w700,
+  decoration: TextDecoration.none,
 );
 
 ColorFilter? _logoColorFilter(BuildContext context) =>
@@ -464,26 +478,37 @@ class _OnboardingHeader extends StatelessWidget {
 class _PrimaryButton extends StatelessWidget {
   const _PrimaryButton({required this.label, required this.onPressed});
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 52,
-    width: double.infinity,
-    child: ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: _p(context).primary,
-        foregroundColor: Colors.white,
-        elevation: 3,
-        shadowColor: _p(context).text.withValues(alpha: .12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  Widget build(BuildContext context) {
+    final p = _p(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SizedBox(
+      height: 52,
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: p.primary,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: p.elevated,
+          disabledForegroundColor: isDark ? p.secondary : p.muted,
+          elevation: onPressed == null ? 0 : 3,
+          shadowColor: p.text.withValues(alpha: .12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: onPressed == null
+                ? BorderSide(color: p.border)
+                : BorderSide.none,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
       ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class _Splash extends StatelessWidget {
@@ -755,6 +780,7 @@ class _TourBarbell extends StatelessWidget {
             Expanded(
               child: Container(
                 height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: label == '−'
@@ -763,9 +789,19 @@ class _TourBarbell extends StatelessWidget {
                   border: Border.all(color: _p(context).border),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
-                  label,
-                  style: _metric(context).copyWith(fontSize: 11),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'DM Sans',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _p(context).secondary,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -906,7 +942,7 @@ class _TourRecord extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              _recordCell(context, '40.0'),
+              _recordCell(context, '45.0'),
               const SizedBox(width: 8),
               _recordCell(context, '10'),
               const SizedBox(width: 8),
@@ -930,7 +966,7 @@ class _TourRecord extends StatelessWidget {
     );
   }
   Widget _recordCell(BuildContext context, String s) => Container(
-    padding: EdgeInsets.all(10),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(
       color: _p(context).background,
       border: Border.all(color: _p(context).border),
@@ -938,9 +974,14 @@ class _TourRecord extends StatelessWidget {
     ),
     child: Text(
       s,
-      style: _metric(
-        context,
-      ).copyWith(fontSize: 12, color: _p(context).secondary),
+      maxLines: 1,
+      style: TextStyle(
+        fontFamily: 'DM Sans',
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: _p(context).text,
+        decoration: TextDecoration.none,
+      ),
     ),
   );
 }
@@ -1291,7 +1332,10 @@ class _WeightPicker extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
-            '${delta! > 0 ? '+' : ''}${delta!.toStringAsFixed(1)} kg respecto a tu peso actual',
+            () {
+              final normalized = delta!.abs() < 0.05 ? 0.0 : delta!;
+              return '${normalized > 0 ? '+' : ''}${normalized.toStringAsFixed(1)} kg respecto a tu peso actual';
+            }(),
             style: TextStyle(
               color: _p(context).primary,
               fontSize: 12,
@@ -1425,8 +1469,19 @@ class _RulerPainter extends CustomPainter {
 
 class _DaysPicker extends StatelessWidget {
   const _DaysPicker({required this.value, required this.onChanged});
-  final int value;
+  final int? value;
   final ValueChanged<int> onChanged;
+
+  static String _descriptionFor(int days) => switch (days) {
+    1 => 'Ideal para crear el hábito semanal con sesiones completas sin presión.',
+    2 => 'Buen equilibrio para rutinas Full Body con amplio tiempo de recuperación.',
+    3 => 'Frecuencia clásica para progresar con fuerza y recuperación constante.',
+    4 => 'Ritmo equilibrado para rutinas divididas como Upper / Lower.',
+    5 => 'Volumen alto para trabajar cada grupo muscular con mayor detalle.',
+    6 => 'Enfoque avanzado con alta frecuencia y sesiones bien distribuidas.',
+    _ => 'Actividad diaria: combina fuerza con días de movilidad o cardio ligero.',
+  };
+
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -1513,26 +1568,48 @@ class _DaysPicker extends StatelessWidget {
           border: Border.all(color: _p(context).border),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$value ${value == 1 ? 'día' : 'días'} por semana',
-              style: _metric(context).copyWith(fontSize: 16),
-            ),
-            SizedBox(height: 4),
-            Text(
-              value == 4
-                  ? 'Ritmo ideal para rutinas Upper / Lower con recuperación óptima.'
-                  : 'Ajusta tu meta semanal según tu disponibilidad y recuperación.',
-              style: TextStyle(
-                color: _p(context).secondary,
-                fontSize: 14,
-                height: 18 / 14,
+        child: value == null
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Elige cuántos días entrenarás por semana',
+                    style: TextStyle(
+                      fontFamily: 'DM Sans',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: _p(context).text,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Selecciona una opción de 1 a 7 días. Podrás cambiarla cuando quieras en Ajustes.',
+                    style: TextStyle(
+                      color: _p(context).secondary,
+                      fontSize: 14,
+                      height: 18 / 14,
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$value ${value == 1 ? 'día' : 'días'} por semana',
+                    style: _metric(context).copyWith(fontSize: 16),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    _descriptionFor(value!),
+                    style: TextStyle(
+                      color: _p(context).secondary,
+                      fontSize: 14,
+                      height: 18 / 14,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     ],
   );

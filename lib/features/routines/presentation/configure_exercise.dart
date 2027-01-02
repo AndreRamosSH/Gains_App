@@ -66,6 +66,20 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
   }
 
   double get currentWeightKg => _weightKg;
+
+  double get _baseWeightKg {
+    final baseInUnit = switch (loadType) {
+      'Barra' => widget.weightUnit == WeightUnit.lb ? 45.0 : 20.0,
+      'Mancuernas' => widget.weightUnit == WeightUnit.lb ? 5.0 : 2.0,
+      _ => 0.0,
+    };
+    return weightToKg(baseInUnit, widget.weightUnit);
+  }
+
+  List<double> get _quickIncrements => widget.weightUnit == WeightUnit.lb
+      ? const [45.0, 25.0, 10.0, 5.0, 2.5]
+      : const [20.0, 10.0, 5.0, 2.5, 1.25];
+
   void setWeightKg(double valueKg) => setState(() {
     _weightKg = valueKg.clamp(0.0, 2000.0);
     _weightEdited = true;
@@ -74,32 +88,30 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
       widget.weightUnit,
     ).toStringAsFixed(1);
   });
-  void addWeight(double amount) {
+  void addWeight(double amountInUnit) {
     final sided = loadType != 'Polea';
-    final base = switch (loadType) {
-      'Barra' => 20.0,
-      'Mancuernas' => 2.0,
-      _ => 0.0,
-    };
-    final delta = amount * (sided ? 2 : 1);
-    final start = currentWeightKg < base ? base : currentWeightKg;
-    final newValue = (start + delta).clamp(0.0, 2000.0);
+    final baseKg = _baseWeightKg;
+    final deltaKg = weightToKg(
+      amountInUnit * (sided ? 2 : 1),
+      widget.weightUnit,
+    );
+    final start = currentWeightKg < baseKg - 0.001 ? baseKg : currentWeightKg;
+    final newValue = (start + deltaKg).clamp(0.0, 2000.0);
     additions.add(newValue - start);
     setWeightKg(newValue);
   }
 
   void removeWeight() {
-    final base = switch (loadType) {
-      'Barra' => 20.0,
-      'Mancuernas' => 2.0,
-      _ => 0.0,
-    };
-    final delta = additions.isEmpty
-        ? (loadType == 'Polea' ? 1.25 : 2.5)
+    final baseKg = _baseWeightKg;
+    final defaultStepInUnit = widget.weightUnit == WeightUnit.lb
+        ? (loadType == 'Polea' ? 2.5 : 5.0)
+        : (loadType == 'Polea' ? 1.25 : 2.5);
+    final deltaKg = additions.isEmpty
+        ? weightToKg(defaultStepInUnit, widget.weightUnit)
         : additions.removeLast();
     setWeightKg(
-      (currentWeightKg - delta).clamp(
-        currentWeightKg >= base ? base : 0.0,
+      (currentWeightKg - deltaKg).clamp(
+        currentWeightKg >= baseKg - 0.001 ? baseKg : 0.0,
         2000.0,
       ),
     );
@@ -329,7 +341,11 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
                 ],
               ),
               const SizedBox(height: 16),
-              GainsLoadGraphic(equipment: loadType, weight: currentWeightKg),
+              GainsLoadGraphic(
+                equipment: loadType,
+                weight: currentWeightKg,
+                unit: widget.weightUnit,
+              ),
               const SizedBox(height: 12),
               Text(
                 loadType == 'Polea'
@@ -344,7 +360,7 @@ class _ConfigureExerciseState extends State<_ConfigureExercise> {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  for (final amount in [20.0, 10.0, 5.0, 2.5, 1.25])
+                  for (final amount in _quickIncrements)
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(right: 6),
