@@ -230,10 +230,7 @@ final workoutStatsProvider = Provider<WorkoutStats>((ref) {
       personalRecordsCount: 0,
     );
   }
-  return computeWorkoutStats(
-    history,
-    weeklyGoal: weeklyGoal,
-  );
+  return computeWorkoutStats(history, weeklyGoal: weeklyGoal);
 });
 
 class WorkoutHistoryStore extends StateNotifier<List<WorkoutSummary>> {
@@ -260,10 +257,9 @@ class WorkoutHistoryStore extends StateNotifier<List<WorkoutSummary>> {
     await _writeQueue;
     if (!mounted) return;
 
-    final sessionRows =
-        await (db.select(db.workoutSessionsTable)
-              ..orderBy([(t) => OrderingTerm.desc(t.completedAt)]))
-            .get();
+    final sessionRows = await (db.select(
+      db.workoutSessionsTable,
+    )..orderBy([(t) => OrderingTerm.desc(t.completedAt)])).get();
     final exerciseRows =
         await (db.select(db.workoutSessionExercisesTable)..orderBy([
               (t) => OrderingTerm.asc(t.sortOrder),
@@ -404,15 +400,18 @@ class WorkoutHistoryStore extends StateNotifier<List<WorkoutSummary>> {
     });
   }
 
-  /// Carga y persiste en Drift las 11 sesiones demo en una transacción atómica.
+  /// Añade las sesiones demo que falten, sin reemplazar sesiones del usuario.
   Future<void> loadDemoData() {
     final demoSessions = _sortSessions(buildDemoWorkoutHistory(now: _now()));
-    state = demoSessions;
+    final existingIds = state.map((session) => session.id).toSet();
+    final missing = demoSessions
+        .where((session) => !existingIds.contains(session.id))
+        .toList(growable: false);
+    if (missing.isEmpty) return Future<void>.value();
+    state = _sortSessions([...state, ...missing]);
     return _enqueueWrite((db) async {
       await db.transaction(() async {
-        await db.delete(db.workoutSessionExercisesTable).go();
-        await db.delete(db.workoutSessionsTable).go();
-        for (final session in demoSessions) {
+        for (final session in missing) {
           await _persistSession(db, session);
         }
       });
@@ -512,10 +511,9 @@ class BodyWeightLogStore extends StateNotifier<List<BodyWeightEntry>> {
     if (db == null) return;
     await _writeQueue;
     if (!mounted) return;
-    final rows =
-        await (db.select(db.bodyWeightEntriesTable)
-              ..orderBy([(t) => OrderingTerm.desc(t.recordedAt)]))
-            .get();
+    final rows = await (db.select(
+      db.bodyWeightEntriesTable,
+    )..orderBy([(t) => OrderingTerm.desc(t.recordedAt)])).get();
     if (!mounted) return;
     state = _sortWeights([
       for (final row in rows)
@@ -589,13 +587,22 @@ class BodyWeightLogStore extends StateNotifier<List<BodyWeightEntry>> {
 
   Future<void> loadDemoData() {
     final demoEntries = _sortWeights(buildDemoBodyWeightLog(now: _now()));
-    state = demoEntries;
+    final existingDays = state.map((entry) => _dateOnly(entry.date)).toSet();
+    final existingIds = state.map((entry) => entry.id).toSet();
+    final missing = demoEntries
+        .where(
+          (entry) =>
+              !existingIds.contains(entry.id) &&
+              !existingDays.contains(_dateOnly(entry.date)),
+        )
+        .toList(growable: false);
+    if (missing.isEmpty) return Future<void>.value();
+    state = _sortWeights([...state, ...missing]);
     return _enqueueWrite((db) async {
       await db.transaction(() async {
-        await db.delete(db.bodyWeightEntriesTable).go();
         await db.batch((batch) {
-          batch.insertAllOnConflictUpdate(db.bodyWeightEntriesTable, [
-            for (final entry in demoEntries)
+          batch.insertAll(db.bodyWeightEntriesTable, [
+            for (final entry in missing)
               BodyWeightEntriesTableCompanion.insert(
                 id: entry.id,
                 recordedAt: entry.date,

@@ -21,11 +21,7 @@ import 'settings_widgets.dart';
 /// Gestiona el perfil del usuario, preferencias de entrenamiento, tema claro/oscuro,
 /// controles de vista previa y confirmaciones de datos en memoria.
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({
-    super.key,
-    this.onReplay,
-    this.onOpenHomePreview,
-  });
+  const SettingsScreen({super.key, this.onReplay, this.onOpenHomePreview});
 
   /// Callback para volver a mostrar el recorrido de bienvenida.
   final VoidCallback? onReplay;
@@ -38,7 +34,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  UserProfile get _currentProfile => ref.read(profileProvider) ?? UserProfile.demo;
+  UserProfile get _currentProfile =>
+      ref.read(profileProvider) ?? UserProfile.demo;
 
   void _commitProfile(UserProfile updated) {
     final notifier = ref.read(profileProvider.notifier);
@@ -337,8 +334,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       variant: GainsConfirmVariant.danger,
     );
     if (!confirmed || !mounted) return;
-    ref.read(workoutHistoryProvider.notifier).clearHistory();
-    _showFeedback('Historial limpiado');
+    try {
+      await ref.read(workoutHistoryProvider.notifier).clearHistory();
+      if (mounted) _showFeedback('Historial limpiado');
+    } catch (_) {
+      if (mounted) _showFeedback('No se pudo limpiar el historial');
+    }
   }
 
   Future<void> _confirmLoadDemoData() async {
@@ -346,12 +347,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context,
       title: '¿Cargar datos demo?',
       message:
-          'Se cargarán rutinas, historial y pesajes de ejemplo para explorar la app.',
+          'Se añadirán ejemplos para explorar la app. Tus sesiones, pesajes y rutinas propias se conservarán. Las rutinas demo se restaurarán.',
       confirmLabel: 'Cargar',
       variant: GainsConfirmVariant.primary,
     );
     if (!confirmed || !mounted) return;
-    await loadDemoDataset(ref);
+    try {
+      await loadDemoDataset(ref);
+    } catch (_) {
+      if (mounted) _showFeedback('No se pudieron cargar los datos demo');
+      return;
+    }
     if (!mounted) return;
     ref.read(homePreviewProvider.notifier).state = HomePreview.populated;
     _showFeedback('Datos demo cargados');
@@ -398,10 +404,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               height: 40,
               colorFilter: Theme.of(context).brightness == Brightness.dark
                   ? const ColorFilter.matrix([
-                      -1, 0, 0, 0, 255,
-                      0, -1, 0, 0, 255,
-                      0, 0, -1, 0, 255,
-                      0, 0, 0, 1, 0,
+                      -1,
+                      0,
+                      0,
+                      0,
+                      255,
+                      0,
+                      -1,
+                      0,
+                      0,
+                      255,
+                      0,
+                      0,
+                      -1,
+                      0,
+                      255,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
                     ])
                   : null,
             ),
@@ -494,7 +516,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             SettingsRow(
               icon: HugeIcons.strokeRoundedCalendar03,
               label: 'Días de Entrenamiento',
-              value: '${profile.trainingDays} ${profile.trainingDays == 1 ? 'día' : 'días'}',
+              value:
+                  '${profile.trainingDays} ${profile.trainingDays == 1 ? 'día' : 'días'}',
               onTap: _editTrainingDays,
             ),
             SettingsRow(
@@ -641,7 +664,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           label: switch (state) {
                             HomePreview.populated => 'Con rutinas',
                             HomePreview.empty => 'Sin rutinas',
-                            HomePreview.workoutMinimized => 'Entreno minimizado',
+                            HomePreview.workoutMinimized =>
+                              'Entreno minimizado',
                           },
                           selected: homePreview == state,
                           onTap: () => _selectHomePreview(state),
@@ -660,8 +684,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: HugeIcons.strokeRoundedEye,
               label: 'Datos vacíos',
               showChevron: false,
-              onTap: () =>
-                  ref.read(userSettingsProvider.notifier).togglePreviewEmptyData(),
+              onTap: () => ref
+                  .read(userSettingsProvider.notifier)
+                  .togglePreviewEmptyData(),
               trailing: SettingsToggleSwitch(
                 value: settings.previewEmptyData,
                 label: 'Datos vacíos en Progreso e Historial',
@@ -697,7 +722,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             SettingsRow(
               icon: HugeIcons.strokeRoundedDelete02,
               label: 'Limpiar historial',
-              value: '$historyCount ${historyCount == 1 ? 'sesión' : 'sesiones'}',
+              value:
+                  '$historyCount ${historyCount == 1 ? 'sesión' : 'sesiones'}',
               onTap: _confirmClearHistory,
             ),
             SettingsRow(
