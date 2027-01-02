@@ -19,9 +19,11 @@ Gains es una aplicación de entrenamiento para organizar tus rutinas y seguir tu
 
 ## Estado del proyecto
 
-Gains se encuentra en desarrollo. La vista previa permite recorrer la bienvenida, crear y editar rutinas, seleccionar ejercicios, probar el entrenamiento activo con su descanso y resumen, y explorar las secciones de progreso, historial y ajustes. Por ahora los datos se guardan únicamente en memoria y se pierden al cerrar o recargar la aplicación.
+Gains se encuentra en desarrollo activo. La aplicación permite completar la bienvenida, crear y editar rutinas, seleccionar ejercicios, registrar entrenamientos en vivo con temporizador de descanso y resumen, y consultar el progreso, el historial y los ajustes.
 
-La visión es ofrecer una experiencia principalmente sin conexión, con el contenido visual de los ejercicios disponible mediante descarga y servicios de respaldo en una etapa posterior.
+Los datos del usuario (perfil, ajustes, rutinas, pesajes, historial y sesiones en curso) se guardan localmente sin conexión mediante Drift y SQLite, tanto en dispositivos móviles como en navegador web. La aplicación inicia limpia y ofrece en Ajustes la opción de cargar datos demo para explorar todas las pantallas. Además, si cierras o recargas la aplicación durante un entrenamiento, Gains detecta la sesión interrumpida al volver a abrirla para reanudarla en el punto exacto donde la dejaste o descartarla.
+
+En próximas etapas se incorporará el contenido visual descargable de los ejercicios y servicios opcionales de respaldo.
 
 ## Vista previa
 

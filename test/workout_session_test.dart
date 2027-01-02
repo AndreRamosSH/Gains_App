@@ -640,6 +640,7 @@ void main() {
 
       final container = ProviderContainer();
       addTearDown(container.dispose);
+      container.read(workoutHistoryProvider.notifier).loadDemoData();
       container
           .read(userSettingsProvider.notifier)
           .setWeightUnit(WeightUnit.lb);

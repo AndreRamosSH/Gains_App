@@ -37,6 +37,12 @@ Widget _wrapProgress({
   return ProviderScope(
     overrides: [
       profileProvider.overrideWith((_) => ProfileStore(UserProfile.demo)),
+      workoutHistoryProvider.overrideWith(
+        (_) => WorkoutHistoryStore(initial: buildDemoWorkoutHistory()),
+      ),
+      bodyWeightLogProvider.overrideWith(
+        (_) => BodyWeightLogStore(initial: buildDemoBodyWeightLog()),
+      ),
       ...overrides,
     ],
     child: MaterialApp(
@@ -210,9 +216,6 @@ void main() {
             (_) => UserSettingsStore(
               const UserSettings(weightUnit: WeightUnit.lb),
             ),
-          ),
-          bodyWeightLogProvider.overrideWith(
-            (_) => BodyWeightLogStore(),
           ),
         ],
       ),

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../../core/database/app_bootstrap.dart';
 import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../history/data/history_store.dart';
@@ -20,11 +21,7 @@ import 'settings_widgets.dart';
 /// Gestiona el perfil del usuario, preferencias de entrenamiento, tema claro/oscuro,
 /// controles de vista previa y confirmaciones de datos en memoria.
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({
-    super.key,
-    this.onReplay,
-    this.onOpenHomePreview,
-  });
+  const SettingsScreen({super.key, this.onReplay, this.onOpenHomePreview});
 
   /// Callback para volver a mostrar el recorrido de bienvenida.
   final VoidCallback? onReplay;
@@ -37,9 +34,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  String _membershipExpiry = '28 OCT';
-
-  UserProfile get _currentProfile => ref.read(profileProvider) ?? UserProfile.demo;
+  UserProfile get _currentProfile =>
+      ref.read(profileProvider) ?? UserProfile.demo;
 
   void _commitProfile(UserProfile updated) {
     final notifier = ref.read(profileProvider.notifier);
@@ -54,6 +50,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         weightKg: updated.weightKg,
         targetWeightKg: updated.targetWeightKg,
         trainingDays: updated.trainingDays,
+        membershipExpiry: updated.membershipExpiry,
       );
     }
   }
@@ -239,11 +236,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _editMembershipExpiry() async {
+    final profile = _currentProfile;
     final result = await showQuickEditSettingModal(
       context,
       title: 'Venc. Mensualidad',
       description: 'Recordatorio visual de renovación de tu membresía.',
-      initialValue: _membershipExpiry,
+      initialValue: profile.membershipExpiry,
       isNumeric: false,
       maxLength: 12,
       hintText: '28 OCT',
@@ -251,7 +249,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           value.trim().isEmpty ? 'Ingresa una fecha corta.' : null,
     );
     if (result == null || !mounted) return;
-    setState(() => _membershipExpiry = result.trim().toUpperCase());
+    _commitProfile(
+      profile.copyWith(membershipExpiry: result.trim().toUpperCase()),
+    );
   }
 
   Future<void> _editRestTimer() async {
@@ -334,27 +334,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       variant: GainsConfirmVariant.danger,
     );
     if (!confirmed || !mounted) return;
-    ref.read(workoutHistoryProvider.notifier).clearHistory();
-    _showFeedback('Historial limpiado');
+    try {
+      await ref.read(workoutHistoryProvider.notifier).clearHistory();
+      if (mounted) _showFeedback('Historial limpiado');
+    } catch (_) {
+      if (mounted) _showFeedback('No se pudo limpiar el historial');
+    }
   }
 
-  Future<void> _confirmResetDemoData() async {
+  Future<void> _confirmLoadDemoData() async {
     final confirmed = await showGainsConfirmDialog(
       context,
-      title: '¿Restablecer datos demo?',
+      title: '¿Cargar datos demo?',
       message:
-          'Se restaurarán el historial, los pesajes y las preferencias de demostración.',
+          'Se añadirán ejemplos para explorar la app. Tus sesiones, pesajes y rutinas propias se conservarán. Las rutinas demo se restaurarán.',
+      confirmLabel: 'Cargar',
+      variant: GainsConfirmVariant.primary,
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await loadDemoDataset(ref);
+    } catch (_) {
+      if (mounted) _showFeedback('No se pudieron cargar los datos demo');
+      return;
+    }
+    if (!mounted) return;
+    ref.read(homePreviewProvider.notifier).state = HomePreview.populated;
+    _showFeedback('Datos demo cargados');
+  }
+
+  Future<void> _confirmResetData() async {
+    final confirmed = await showGainsConfirmDialog(
+      context,
+      title: '¿Restablecer datos?',
+      message:
+          'Se eliminarán rutinas, historial, pesajes y preferencias conservando tu perfil.',
       confirmLabel: 'Restablecer',
       variant: GainsConfirmVariant.danger,
     );
     if (!confirmed || !mounted) return;
-    ref.read(workoutHistoryProvider.notifier).resetDemoData();
-    ref.read(bodyWeightLogProvider.notifier).resetDemoData();
-    ref.read(userSettingsProvider.notifier).reset();
+    await resetAllData(ref, keepProfile: true);
+    if (!mounted) return;
     ref.read(homePreviewProvider.notifier).state = HomePreview.populated;
-    ref.read(profileProvider.notifier).setProfile(UserProfile.demo);
-    setState(() => _membershipExpiry = '28 OCT');
-    _showFeedback('Datos demo restablecidos');
+    _showFeedback('Datos restablecidos');
   }
 
   void _selectHomePreview(HomePreview preview) {
@@ -364,9 +386,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.gains;
-    final isDark = ref.watch(previewThemeProvider) == ThemeMode.dark;
     final profile = ref.watch(profileProvider) ?? UserProfile.demo;
     final settings = ref.watch(userSettingsProvider);
+    final isDark = settings.themeMode == ThemeMode.dark;
     final homePreview = ref.watch(homePreviewProvider);
     final historyCount = ref.watch(workoutHistoryProvider).length;
     final top = math.max(24.0, 48 - MediaQuery.viewPaddingOf(context).top);
@@ -382,10 +404,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               height: 40,
               colorFilter: Theme.of(context).brightness == Brightness.dark
                   ? const ColorFilter.matrix([
-                      -1, 0, 0, 0, 255,
-                      0, -1, 0, 0, 255,
-                      0, 0, -1, 0, 255,
-                      0, 0, 0, 1, 0,
+                      -1,
+                      0,
+                      0,
+                      0,
+                      255,
+                      0,
+                      -1,
+                      0,
+                      0,
+                      255,
+                      0,
+                      0,
+                      -1,
+                      0,
+                      255,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
                     ])
                   : null,
             ),
@@ -478,13 +516,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             SettingsRow(
               icon: HugeIcons.strokeRoundedCalendar03,
               label: 'Días de Entrenamiento',
-              value: '${profile.trainingDays} ${profile.trainingDays == 1 ? 'día' : 'días'}',
+              value:
+                  '${profile.trainingDays} ${profile.trainingDays == 1 ? 'día' : 'días'}',
               onTap: _editTrainingDays,
             ),
             SettingsRow(
               icon: HugeIcons.strokeRoundedCreditCard,
               label: 'Venc. Mensualidad',
-              value: _membershipExpiry,
+              value: profile.membershipExpiry,
               onTap: _editMembershipExpiry,
             ),
           ],
@@ -547,14 +586,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: HugeIcons.strokeRoundedBrushCleaning,
               label: 'Temas',
               showChevron: false,
-              onTap: () => ref.read(previewThemeProvider.notifier).state =
-                  isDark ? ThemeMode.light : ThemeMode.dark,
+              onTap: () => ref
+                  .read(userSettingsProvider.notifier)
+                  .setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark),
               trailing: SettingsThemeSwitch(
                 isDark: isDark,
-                onChanged: (dark) =>
-                    ref.read(previewThemeProvider.notifier).state = dark
-                    ? ThemeMode.dark
-                    : ThemeMode.light,
+                onChanged: (dark) => ref
+                    .read(userSettingsProvider.notifier)
+                    .setThemeMode(dark ? ThemeMode.dark : ThemeMode.light),
               ),
             ),
             SettingsRow(
@@ -625,7 +664,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           label: switch (state) {
                             HomePreview.populated => 'Con rutinas',
                             HomePreview.empty => 'Sin rutinas',
-                            HomePreview.workoutMinimized => 'Entreno minimizado',
+                            HomePreview.workoutMinimized =>
+                              'Entreno minimizado',
                           },
                           selected: homePreview == state,
                           onTap: () => _selectHomePreview(state),
@@ -636,11 +676,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             SettingsRow(
+              icon: HugeIcons.strokeRoundedDatabaseAdd,
+              label: 'Cargar datos demo',
+              onTap: _confirmLoadDemoData,
+            ),
+            SettingsRow(
               icon: HugeIcons.strokeRoundedEye,
               label: 'Datos vacíos',
               showChevron: false,
-              onTap: () =>
-                  ref.read(userSettingsProvider.notifier).togglePreviewEmptyData(),
+              onTap: () => ref
+                  .read(userSettingsProvider.notifier)
+                  .togglePreviewEmptyData(),
               trailing: SettingsToggleSwitch(
                 value: settings.previewEmptyData,
                 label: 'Datos vacíos en Progreso e Historial',
@@ -668,22 +714,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 context,
                 title: 'Proyecto Gains',
                 description:
-                    'Vista previa en memoria construida con Flutter y Riverpod. Los datos se reinician al recargar el navegador.',
+                    'Aplicación construida con Flutter, Riverpod y persistencia local con Drift.',
                 icon: HugeIcons.strokeRoundedGithub,
-                highlight: 'Modo local · Sin conexión',
+                highlight: 'Modo local · Offline',
               ),
             ),
             SettingsRow(
               icon: HugeIcons.strokeRoundedDelete02,
               label: 'Limpiar historial',
-              value: '$historyCount ${historyCount == 1 ? 'sesión' : 'sesiones'}',
+              value:
+                  '$historyCount ${historyCount == 1 ? 'sesión' : 'sesiones'}',
               onTap: _confirmClearHistory,
             ),
             SettingsRow(
               icon: HugeIcons.strokeRoundedTrash,
               label: 'Restablecer Datos',
               isDanger: true,
-              onTap: _confirmResetDemoData,
+              onTap: _confirmResetData,
             ),
           ],
         ),

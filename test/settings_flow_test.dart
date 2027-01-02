@@ -8,6 +8,7 @@ import 'package:gains/features/history/data/history_store.dart';
 import 'package:gains/features/home/presentation/home_screen.dart';
 import 'package:gains/features/profile/data/profile_store.dart';
 import 'package:gains/features/profile/domain/user_profile.dart';
+import 'package:gains/features/routines/data/routines_store.dart';
 import 'package:gains/features/settings/presentation/settings_screen.dart';
 import 'package:gains/features/settings/presentation/settings_widgets.dart';
 import 'package:gains/features/shell/presentation/gains_shell.dart';
@@ -122,6 +123,15 @@ void main() {
       isTrue,
     );
     expect(find.text('76.5 KG'), findsOneWidget);
+
+    await _scrollToAndTap(tester, find.text('Venc. Mensualidad'));
+    expect(find.text('Venc. Mensualidad'), findsWidgets);
+    await tester.enterText(find.byType(TextField), '15 nov');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(profileProvider)?.membershipExpiry, '15 NOV');
+    expect(find.text('15 NOV'), findsOneWidget);
   });
 
   testWidgets('cambia sexo y valida entrada en QuickEditSetting', (
@@ -226,6 +236,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _scrollToAndTap(tester, find.text('Temas'));
+    expect(container.read(userSettingsProvider).themeMode, ThemeMode.dark);
     expect(container.read(previewThemeProvider), ThemeMode.dark);
     expect(tester.takeException(), isNull);
 
@@ -250,8 +261,6 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     container.read(profileProvider.notifier).setProfile(UserProfile.demo);
-    final demoCount = container.read(workoutHistoryProvider).length;
-    expect(demoCount, greaterThan(0));
 
     await tester.pumpWidget(
       _buildTestApp(
@@ -259,6 +268,29 @@ void main() {
         onReplay: () => replayed = true,
       ),
     );
+    await tester.pumpAndSettle();
+
+    // Confirmación Primary — cargar datos demo.
+    expect(container.read(routinesProvider), isEmpty);
+    expect(container.read(workoutHistoryProvider), isEmpty);
+    expect(container.read(bodyWeightLogProvider), isEmpty);
+
+    await _scrollToAndTap(tester, find.text('Cargar datos demo'));
+    expect(find.text('¿Cargar datos demo?'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(container.read(routinesProvider), isEmpty);
+
+    await _scrollToAndTap(tester, find.text('Cargar datos demo'));
+    await tester.tap(find.text('Cargar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Datos demo cargados'), findsOneWidget);
+    expect(container.read(routinesProvider), hasLength(4));
+    expect(container.read(workoutHistoryProvider), hasLength(11));
+    expect(container.read(bodyWeightLogProvider), hasLength(8));
+
+    // Esperar a que el SnackBar flotante desaparezca antes de pulsar otras filas.
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
     // Confirmación Primary — cancelar no dispara replay.
@@ -285,14 +317,21 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    // Confirmación Danger — restablecer datos demo.
+    // Confirmación Danger — restablecer datos (vuelve a estado limpio conservando perfil).
     container.read(userSettingsProvider.notifier).setWeightUnit(WeightUnit.lb);
+    container.read(userSettingsProvider.notifier).setThemeMode(ThemeMode.dark);
     await _scrollToAndTap(tester, find.text('Restablecer Datos'));
-    expect(find.text('¿Restablecer datos demo?'), findsOneWidget);
+    expect(find.text('¿Restablecer datos?'), findsOneWidget);
     await tester.tap(find.text('Restablecer'));
     await tester.pumpAndSettle();
-    expect(container.read(workoutHistoryProvider).length, demoCount);
+    expect(find.text('Datos restablecidos'), findsOneWidget);
+    expect(container.read(profileProvider), UserProfile.demo);
+    expect(container.read(routinesProvider), isEmpty);
+    expect(container.read(workoutHistoryProvider), isEmpty);
+    expect(container.read(bodyWeightLogProvider), isEmpty);
     expect(container.read(userSettingsProvider).weightUnit, WeightUnit.kg);
+    expect(container.read(userSettingsProvider).themeMode, ThemeMode.light);
+    expect(container.read(previewThemeProvider), ThemeMode.light);
   });
 
   testWidgets('renderiza QuickEditSetting cómodamente como diálogo en escritorio', (
@@ -392,6 +431,7 @@ void main() {
       'Descanso por Defecto',
       'Unidad de Carga',
       'Idioma',
+      'Cargar datos demo',
       'Volver a ver la bienvenida',
       'Github',
       'Limpiar historial',

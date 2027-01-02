@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -13,130 +15,55 @@ import '../../routines/data/routines_store.dart';
 import '../../routines/domain/routine_models.dart';
 import '../../routines/presentation/routine_screens.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../../workout/data/active_workout_draft_store.dart';
+import '../../workout/data/active_workout_provider.dart';
 import '../../workout/domain/workout_session.dart';
 import '../../workout/presentation/workout_screen.dart';
+
+export '../../workout/data/active_workout_provider.dart';
 
 final selectedTabProvider = StateProvider<int>((ref) => 0);
 final homePreviewProvider = StateProvider<HomePreview>(
   (ref) => HomePreview.populated,
 );
-final previewThemeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
-final activeWorkoutProvider = StateProvider<WorkoutSessionController?>(
-  (ref) => null,
-);
 
-Future<void> _showWorkout(
-  BuildContext context,
-  WidgetRef ref,
-  WorkoutSessionController controller,
-  bool femaleAvatar,
-) async {
-  final result = await Navigator.of(context).push<Object>(
-    MaterialPageRoute(
-      builder: (screenContext) => WorkoutScreen(
-        controller: controller,
-        femaleAvatar: femaleAvatar,
-        onMinimize: () => Navigator.pop(screenContext),
-        onSave: (summary) => Navigator.pop(screenContext, summary),
-        onDiscard: () => Navigator.pop(screenContext, false),
-      ),
-    ),
-  );
-  if (!context.mounted) return;
-  if (result is WorkoutSummary || result == false) {
-    ref.read(activeWorkoutProvider.notifier).state = null;
-    controller.dispose();
-    if (result is WorkoutSummary) {
-      ref.read(workoutHistoryProvider.notifier).addSession(result);
-      ref.read(selectedTabProvider.notifier).state = 3;
-    } else {
-      ref.read(selectedTabProvider.notifier).state = 0;
-    }
-  } else {
-    ref.read(selectedTabProvider.notifier).state = 0;
+/// Tema activo de la app, sincronizado bidireccionalmente con
+/// `userSettingsProvider.themeMode` para persistirlo en Drift (`UserSettingsTable`).
+final previewThemeProvider =
+    StateNotifierProvider<PreviewThemeNotifier, ThemeMode>((ref) {
+      final initial = ref.read(userSettingsProvider.select((s) => s.themeMode));
+      final notifier = PreviewThemeNotifier(
+        initial,
+        (mode) => ref.read(userSettingsProvider.notifier).setThemeMode(mode),
+      );
+      ref.listen<ThemeMode>(
+        userSettingsProvider.select((s) => s.themeMode),
+        (_, next) => notifier.syncFromSettings(next),
+      );
+      return notifier;
+    });
+
+class PreviewThemeNotifier extends StateController<ThemeMode> {
+  PreviewThemeNotifier(super.state, this._onPersist);
+
+  final Future<void> Function(ThemeMode mode) _onPersist;
+
+  @override
+  set state(ThemeMode value) {
+    if (super.state == value) return;
+    super.state = value;
+    _onPersist(value);
+  }
+
+  /// Sincroniza el estado local cuando `userSettingsProvider` cambia (p. ej.
+  /// tras `hydrate()` desde Drift o `reset()`), sin reescribir la BD.
+  void syncFromSettings(ThemeMode value) {
+    if (super.state == value) return;
+    super.state = value;
   }
 }
 
-Future<void> _startRoutine(
-  BuildContext context,
-  WidgetRef ref,
-  Routine routine,
-  bool femaleAvatar,
-) async {
-  final active = ref.read(activeWorkoutProvider);
-  if (active != null) {
-    final resume = await showGainsConfirmDialog(
-      context,
-      dialogKey: const ValueKey('active-workout-confirm-dialog'),
-      title: 'Entrenamiento activo',
-      message:
-          'Ya tienes una sesión en curso. Puedes continuarla antes de iniciar otra.',
-      cancelLabel: 'Cancelar',
-      confirmLabel: 'Continuar',
-      variant: GainsConfirmVariant.primary,
-    );
-    if (resume && context.mounted) {
-      await _showWorkout(context, ref, active, femaleAvatar);
-    }
-    return;
-  }
-  if (routine.exercises.isEmpty) return;
-  final session = WorkoutSessionController(
-    routineName: routine.name,
-    exercises: [
-      for (final item in routine.exercises)
-        WorkoutExercise(
-          id: item.exercise.id,
-          name: item.exercise.name,
-          muscle: item.exercise.muscleLabel,
-          equipment: item.loadType,
-          sets: item.sets,
-          reps: item.reps,
-          weight: item.weight,
-          restSeconds: item.restSeconds,
-          // La ilustración de muestra de Figma no corresponde necesariamente al
-          // ejercicio elegido. El material específico se conectará con el CDN.
-          imageAsset: null,
-          previousWeight: routine.id.startsWith('demo-') && item.weight > 0
-              ? item.weight
-              : null,
-        ),
-    ],
-  );
-  ref.read(activeWorkoutProvider.notifier).state = session;
-  await _showWorkout(context, ref, session, femaleAvatar);
-}
-
-Future<void> _openRoutine(
-  BuildContext context,
-  WidgetRef ref,
-  Routine routine,
-  bool femaleAvatar,
-) async {
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (pageContext) => RoutineDetailScreen(
-        routineId: routine.id,
-        onStart: (selected) {
-          Navigator.pop(pageContext);
-          _startRoutine(context, ref, selected, femaleAvatar);
-        },
-      ),
-    ),
-  );
-}
-
-Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
-  final result = await Navigator.of(context).push<Routine>(
-    MaterialPageRoute(builder: (_) => const RoutineEditorScreen()),
-  );
-  if (result != null && context.mounted) {
-    ref.read(routinesProvider.notifier).save(result);
-    ref.read(homePreviewProvider.notifier).state = HomePreview.populated;
-  }
-}
-
-class GainsShell extends ConsumerWidget {
+class GainsShell extends ConsumerStatefulWidget {
   const GainsShell({
     super.key,
     this.name = 'André',
@@ -146,6 +73,7 @@ class GainsShell extends ConsumerWidget {
     this.femaleAvatar = false,
     this.onReplay,
   });
+
   final String name;
   final double currentWeight, targetWeight;
   final int trainingDays;
@@ -168,7 +96,277 @@ class GainsShell extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GainsShell> createState() => _GainsShellState();
+}
+
+class _GainsShellState extends ConsumerState<GainsShell> {
+  WorkoutSessionController? _observedController;
+  VoidCallback? _draftListener;
+  WorkoutSessionController? _ownedController;
+  ProviderContainer? _providerContainer;
+  bool _recoveryChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkInterruptedWorkout();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _providerContainer = ProviderScope.containerOf(context, listen: false);
+  }
+
+  @override
+  void dispose() {
+    _detachDraftListener();
+    final controller = _ownedController;
+    _ownedController = null;
+    if (controller != null) {
+      final container = _providerContainer;
+      Future<void>.microtask(() {
+        if (container != null) {
+          try {
+            if (identical(container.read(activeWorkoutProvider), controller)) {
+              container.read(activeWorkoutProvider.notifier).state = null;
+            }
+          } catch (_) {
+            // El ProviderContainer ya fue desechado.
+          }
+        }
+        controller.dispose();
+      });
+    }
+    super.dispose();
+  }
+
+  void _attachDraftListener(
+    WorkoutSessionController controller, {
+    bool owned = true,
+  }) {
+    _detachDraftListener();
+    final draftStore = ref.read(activeWorkoutDraftStoreProvider);
+    var lastRevision = controller.stateRevision;
+    void onSessionChanged() {
+      if (controller.isFinished) return;
+      final currentRevision = controller.stateRevision;
+      if (currentRevision == lastRevision) return;
+      lastRevision = currentRevision;
+      unawaited(draftStore.saveDraft(controller));
+    }
+
+    controller.addListener(onSessionChanged);
+    _observedController = controller;
+    _draftListener = onSessionChanged;
+    if (owned) {
+      _ownedController = controller;
+    }
+  }
+
+  void _detachDraftListener([WorkoutSessionController? target]) {
+    final controller = _observedController;
+    final listener = _draftListener;
+    if (controller == null || listener == null) return;
+    if (target != null && !identical(controller, target)) return;
+    controller.removeListener(listener);
+    _observedController = null;
+    _draftListener = null;
+  }
+
+  Future<void> _checkInterruptedWorkout() async {
+    if (_recoveryChecked || !mounted) return;
+    _recoveryChecked = true;
+    if (ref.read(activeWorkoutProvider) != null) return;
+
+    final draftStore = ref.read(activeWorkoutDraftStoreProvider);
+    final draft = await draftStore.loadDraft();
+    if (!mounted || draft == null) return;
+    if (ref.read(activeWorkoutProvider) != null) return;
+
+    final restored = draft.restoreController();
+    if (restored == null) {
+      await draftStore.clearDraft();
+      return;
+    }
+
+    _attachDraftListener(restored);
+    ref.read(activeWorkoutProvider.notifier).state = restored;
+
+    final resume = await showGainsConfirmDialog(
+      context,
+      dialogKey: const ValueKey('interrupted-workout-confirm-dialog'),
+      title: 'Entrenamiento interrumpido',
+      message:
+          'Tienes una sesión sin terminar de ${restored.routineName}. ¿Quieres retomarla?',
+      confirmLabel: 'Reanudar',
+      cancelLabel: 'Descartar',
+      variant: GainsConfirmVariant.primary,
+      barrierDismissible: false,
+    );
+
+    if (!mounted) return;
+
+    if (resume) {
+      final effectiveFemaleAvatar =
+          ref.read(profileProvider)?.isFemaleAvatar ?? widget.femaleAvatar;
+      await _showWorkout(restored, effectiveFemaleAvatar);
+    } else {
+      _detachDraftListener(restored);
+      await draftStore.clearDraft();
+      if (!mounted) return;
+      if (identical(ref.read(activeWorkoutProvider), restored)) {
+        ref.read(activeWorkoutProvider.notifier).state = null;
+      }
+      if (identical(_ownedController, restored)) {
+        _ownedController = null;
+      }
+      restored.dispose();
+    }
+  }
+
+  Future<void> _showWorkout(
+    WorkoutSessionController controller,
+    bool femaleAvatar,
+  ) async {
+    final result = await Navigator.of(context).push<Object>(
+      MaterialPageRoute(
+        builder: (screenContext) => WorkoutScreen(
+          controller: controller,
+          femaleAvatar: femaleAvatar,
+          onMinimize: () => Navigator.pop(screenContext),
+          onSave: (summary) => Navigator.pop(screenContext, summary),
+          onDiscard: () => Navigator.pop(screenContext, false),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result is WorkoutSummary || result == false) {
+      final draftStore = ref.read(activeWorkoutDraftStoreProvider);
+      try {
+        if (result is WorkoutSummary) {
+          // Primero confirma el historial. El borrador permite recuperar el
+          // entrenamiento si falla esta escritura o se interrumpe la app.
+          await ref.read(workoutHistoryProvider.notifier).addSession(result);
+        }
+        await draftStore.clearDraft();
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No se pudo guardar el entrenamiento. La sesión sigue disponible para reintentar.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
+      _detachDraftListener(controller);
+      if (identical(_ownedController, controller)) {
+        _ownedController = null;
+      }
+      if (identical(ref.read(activeWorkoutProvider), controller)) {
+        ref.read(activeWorkoutProvider.notifier).state = null;
+      }
+      controller.dispose();
+      if (result is WorkoutSummary) {
+        ref.read(selectedTabProvider.notifier).state = 3;
+      } else {
+        ref.read(selectedTabProvider.notifier).state = 0;
+      }
+    } else {
+      ref.read(selectedTabProvider.notifier).state = 0;
+    }
+  }
+
+  Future<void> _startRoutine(Routine routine, bool femaleAvatar) async {
+    final active = ref.read(activeWorkoutProvider);
+    if (active != null) {
+      final resume = await showGainsConfirmDialog(
+        context,
+        dialogKey: const ValueKey('active-workout-confirm-dialog'),
+        title: 'Entrenamiento activo',
+        message:
+            'Ya tienes una sesión en curso. Puedes continuarla antes de iniciar otra.',
+        cancelLabel: 'Cancelar',
+        confirmLabel: 'Continuar',
+        variant: GainsConfirmVariant.primary,
+      );
+      if (resume && mounted) {
+        await _showWorkout(active, femaleAvatar);
+      }
+      return;
+    }
+    if (routine.exercises.isEmpty) return;
+    final session = WorkoutSessionController(
+      routineId: routine.id,
+      routineName: routine.name,
+      exercises: [
+        for (final item in routine.exercises)
+          WorkoutExercise(
+            id: item.exercise.id,
+            name: item.exercise.name,
+            muscle: item.exercise.muscleLabel,
+            equipment: item.loadType,
+            sets: item.sets,
+            reps: item.reps,
+            weight: item.weight,
+            restSeconds: item.restSeconds,
+            // La ilustración de muestra de Figma no corresponde necesariamente al
+            // ejercicio elegido. El material específico se conectará con el CDN.
+            imageAsset: null,
+            previousWeight: routine.id.startsWith('demo-') && item.weight > 0
+                ? item.weight
+                : null,
+          ),
+      ],
+    );
+    _attachDraftListener(session);
+    ref.read(activeWorkoutProvider.notifier).state = session;
+    unawaited(ref.read(activeWorkoutDraftStoreProvider).saveDraft(session));
+    await _showWorkout(session, femaleAvatar);
+  }
+
+  Future<void> _openRoutine(Routine routine, bool femaleAvatar) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => RoutineDetailScreen(
+          routineId: routine.id,
+          onStart: (selected) {
+            Navigator.pop(pageContext);
+            _startRoutine(selected, femaleAvatar);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _createRoutine() async {
+    final result = await Navigator.of(context).push<Routine>(
+      MaterialPageRoute(builder: (_) => const RoutineEditorScreen()),
+    );
+    if (result != null && mounted) {
+      ref.read(routinesProvider.notifier).save(result);
+      ref.read(homePreviewProvider.notifier).state = HomePreview.populated;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<WorkoutSessionController?>(activeWorkoutProvider, (
+      previous,
+      next,
+    ) {
+      if (previous != null &&
+          next == null &&
+          identical(_ownedController, previous)) {
+        _detachDraftListener(previous);
+        _ownedController = null;
+      }
+    });
     final selected = ref.watch(selectedTabProvider);
     final preview = ref.watch(homePreviewProvider);
     final routines = ref.watch(routinesProvider);
@@ -177,11 +375,13 @@ class GainsShell extends ConsumerWidget {
     final settings = ref.watch(userSettingsProvider);
     final stats = ref.watch(workoutStatsProvider);
     final records = ref.watch(personalRecordsProvider);
-    final effectiveName = profile?.name ?? name;
-    final effectiveCurrentWeight = profile?.weightKg ?? currentWeight;
-    final effectiveTargetWeight = profile?.targetWeightKg ?? targetWeight;
-    final effectiveTrainingDays = profile?.trainingDays ?? trainingDays;
-    final effectiveFemaleAvatar = profile?.isFemaleAvatar ?? femaleAvatar;
+    final effectiveName = profile?.name ?? widget.name;
+    final effectiveCurrentWeight = profile?.weightKg ?? widget.currentWeight;
+    final effectiveTargetWeight =
+        profile?.targetWeightKg ?? widget.targetWeight;
+    final effectiveTrainingDays = profile?.trainingDays ?? widget.trainingDays;
+    final effectiveFemaleAvatar =
+        profile?.isFemaleAvatar ?? widget.femaleAvatar;
     final p = context.gains;
     return Scaffold(
       body: Center(
@@ -213,18 +413,10 @@ class GainsShell extends ConsumerWidget {
                           (r) => r.id == 'demo-back' || r.id == 'demo-legs',
                         ),
                       ].take(3).toList(),
-                      onOpenRoutine: (routine) => _openRoutine(
-                        context,
-                        ref,
-                        routine,
-                        effectiveFemaleAvatar,
-                      ),
-                      onStartRoutine: (routine) => _startRoutine(
-                        context,
-                        ref,
-                        routine,
-                        effectiveFemaleAvatar,
-                      ),
+                      onOpenRoutine: (routine) =>
+                          _openRoutine(routine, effectiveFemaleAvatar),
+                      onStartRoutine: (routine) =>
+                          _startRoutine(routine, effectiveFemaleAvatar),
                       onCreateRoutine: () =>
                           ref.read(selectedTabProvider.notifier).state = 1,
                       onOpenProfile: () =>
@@ -232,19 +424,11 @@ class GainsShell extends ConsumerWidget {
                     ),
                     1 => TrainingScreen(
                       femaleAvatar: effectiveFemaleAvatar,
-                      onOpenRoutine: (routine) => _openRoutine(
-                        context,
-                        ref,
-                        routine,
-                        effectiveFemaleAvatar,
-                      ),
-                      onStartRoutine: (routine) => _startRoutine(
-                        context,
-                        ref,
-                        routine,
-                        effectiveFemaleAvatar,
-                      ),
-                      onCreateRoutine: () => _createRoutine(context, ref),
+                      onOpenRoutine: (routine) =>
+                          _openRoutine(routine, effectiveFemaleAvatar),
+                      onStartRoutine: (routine) =>
+                          _startRoutine(routine, effectiveFemaleAvatar),
+                      onCreateRoutine: _createRoutine,
                     ),
                     2 => const ProgressScreen(),
                     3 => HistoryScreen(
@@ -252,7 +436,7 @@ class GainsShell extends ConsumerWidget {
                           ref.read(selectedTabProvider.notifier).state = 1,
                     ),
                     _ => SettingsScreen(
-                      onReplay: onReplay,
+                      onReplay: widget.onReplay,
                       onOpenHomePreview: () =>
                           ref.read(selectedTabProvider.notifier).state = 0,
                     ),
@@ -264,12 +448,7 @@ class GainsShell extends ConsumerWidget {
                     controller: session,
                     onOpen: session == null
                         ? null
-                        : () => _showWorkout(
-                            context,
-                            ref,
-                            session,
-                            effectiveFemaleAvatar,
-                          ),
+                        : () => _showWorkout(session, effectiveFemaleAvatar),
                   ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(
@@ -288,15 +467,17 @@ class GainsShell extends ConsumerWidget {
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: List.generate(labels.length, (index) {
+                      children: List.generate(GainsShell.labels.length, (
+                        index,
+                      ) {
                         final active = index == selected;
                         return Tooltip(
-                          message: labels[index],
+                          message: GainsShell.labels[index],
                           excludeFromSemantics: true,
                           child: Semantics(
                             selected: active,
                             button: true,
-                            label: labels[index],
+                            label: GainsShell.labels[index],
                             child: InkWell(
                               borderRadius: BorderRadius.circular(12),
                               onTap: () =>
@@ -316,7 +497,7 @@ class GainsShell extends ConsumerWidget {
                                 ),
                                 child: Center(
                                   child: HugeIcon(
-                                    icon: icons[index],
+                                    icon: GainsShell.icons[index],
                                     color: active ? p.primary : p.secondary,
                                     size: 24,
                                   ),
