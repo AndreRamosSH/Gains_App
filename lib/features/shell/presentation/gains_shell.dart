@@ -20,7 +20,45 @@ final selectedTabProvider = StateProvider<int>((ref) => 0);
 final homePreviewProvider = StateProvider<HomePreview>(
   (ref) => HomePreview.populated,
 );
-final previewThemeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
+
+/// Tema activo de la app, sincronizado bidireccionalmente con
+/// `userSettingsProvider.themeMode` para persistirlo en Drift (`UserSettingsTable`).
+final previewThemeProvider =
+    StateNotifierProvider<PreviewThemeNotifier, ThemeMode>((ref) {
+      final initial = ref.read(
+        userSettingsProvider.select((s) => s.themeMode),
+      );
+      final notifier = PreviewThemeNotifier(
+        initial,
+        (mode) => ref.read(userSettingsProvider.notifier).setThemeMode(mode),
+      );
+      ref.listen<ThemeMode>(
+        userSettingsProvider.select((s) => s.themeMode),
+        (_, next) => notifier.syncFromSettings(next),
+      );
+      return notifier;
+    });
+
+class PreviewThemeNotifier extends StateController<ThemeMode> {
+  PreviewThemeNotifier(super.state, this._onPersist);
+
+  final Future<void> Function(ThemeMode mode) _onPersist;
+
+  @override
+  set state(ThemeMode value) {
+    if (super.state == value) return;
+    super.state = value;
+    _onPersist(value);
+  }
+
+  /// Sincroniza el estado local cuando `userSettingsProvider` cambia (p. ej.
+  /// tras `hydrate()` desde Drift o `reset()`), sin reescribir la BD.
+  void syncFromSettings(ThemeMode value) {
+    if (super.state == value) return;
+    super.state = value;
+  }
+}
+
 final activeWorkoutProvider = StateProvider<WorkoutSessionController?>(
   (ref) => null,
 );
