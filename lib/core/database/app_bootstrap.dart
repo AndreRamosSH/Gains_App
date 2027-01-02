@@ -4,6 +4,7 @@ import '../../features/history/data/history_store.dart';
 import '../../features/profile/data/profile_store.dart';
 import '../../features/profile/domain/user_profile.dart';
 import '../../features/routines/data/routines_store.dart';
+import '../../features/workout/data/active_workout_draft_store.dart';
 import 'database_provider.dart';
 
 /// Función lectora de providers compatible con `WidgetRef.read`, `Ref.read` y
@@ -21,6 +22,7 @@ final appHydrationProvider = FutureProvider<void>((ref) async {
     ref.read(userSettingsProvider.notifier).hydrate(),
     ref.read(routinesProvider.notifier).hydrate(),
     ref.read(bodyWeightLogProvider.notifier).hydrate(),
+    ref.read(workoutHistoryProvider.notifier).hydrate(),
   ]);
 });
 
@@ -29,7 +31,7 @@ final appHydrationProvider = FutureProvider<void>((ref) async {
 /// - Si `profileProvider` es `null`, guarda `UserProfile.demo`.
 /// - Carga las 4 rutinas demo y las persiste en Drift.
 /// - Carga los 8 pesajes demo y los persiste en Drift.
-/// - Carga las 11 sesiones demo en `workoutHistoryProvider`.
+/// - Carga las 11 sesiones demo y las persiste en Drift.
 /// - Desactiva `previewEmptyData` para que los datos sean visibles de inmediato.
 Future<void> loadDemoDataset(WidgetRef ref) =>
     loadDemoDatasetWithReader(ref.read);
@@ -49,11 +51,11 @@ Future<void> loadDemoDatasetWithReader(ProviderReader read) async {
   final pendingWrites = <Future<void>>[
     routinesNotifier.loadDemoRoutines(),
     bodyWeightNotifier.loadDemoData(),
+    historyNotifier.loadDemoData(),
   ];
   if (read(profileProvider) == null) {
     pendingWrites.add(profileNotifier.setProfile(UserProfile.demo));
   }
-  historyNotifier.loadDemoData();
   settingsNotifier.setPreviewEmptyData(false);
 
   await Future.wait<void>(pendingWrites);
@@ -84,6 +86,7 @@ Future<void> resetAllDataWithReader(
   final routinesNotifier = read(routinesProvider.notifier);
   final bodyWeightNotifier = read(bodyWeightLogProvider.notifier);
   final historyNotifier = read(workoutHistoryProvider.notifier);
+  final draftStore = read(activeWorkoutDraftStoreProvider);
   final preservedProfile = keepProfile ? read(profileProvider) : null;
 
   await Future.wait<void>([
@@ -91,12 +94,15 @@ Future<void> resetAllDataWithReader(
     settingsNotifier.flush(),
     routinesNotifier.flush(),
     bodyWeightNotifier.flush(),
+    historyNotifier.flush(),
+    draftStore.flush(),
   ]);
 
   await db.clearAllData();
 
-  historyNotifier.clearHistory();
   await Future.wait<void>([
+    historyNotifier.clearHistory(),
+    draftStore.clearDraft(),
     routinesNotifier.clearAll(),
     bodyWeightNotifier.clear(),
     settingsNotifier.reset(),
