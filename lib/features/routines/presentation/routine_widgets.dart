@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import '../../../core/media/exercise_media_config.dart';
+import '../../../design_system/exercise_media_view.dart';
 import '../../../design_system/gains_theme.dart';
 import '../../profile/data/profile_store.dart';
 import '../../profile/domain/user_profile.dart';
@@ -221,7 +223,6 @@ class RoutineExerciseTile extends StatelessWidget {
     overrideUnit: weightUnit,
     builder: (context, unit) {
       final p = context.gains;
-      final isDark = Theme.of(context).brightness == Brightness.dark;
       final weightText = formatWeight(
         item.weight,
         unit,
@@ -250,21 +251,13 @@ class RoutineExerciseTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
+                ExerciseMediaView(
+                  exerciseId: item.exercise.id,
+                  kind: ExerciseMediaKind.thumbnail,
+                  equipment: item.loadType,
                   width: 54,
                   height: 54,
-                  decoration: BoxDecoration(
-                    color: p.elevated,
-                    border: Border.all(color: p.border),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedBodyPartMuscle,
-                      color: isDark ? p.secondary : p.muted,
-                      size: 24,
-                    ),
-                  ),
+                  borderRadius: 10,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

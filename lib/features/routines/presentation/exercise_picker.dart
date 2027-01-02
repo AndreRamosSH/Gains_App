@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hugeicons/hugeicons.dart';
+import '../../../core/media/exercise_media_config.dart';
+import '../../../design_system/exercise_media_view.dart';
 import '../../../design_system/gains_dialogs.dart';
 import '../../../design_system/gains_theme.dart';
 import '../data/routines_store.dart';
@@ -254,23 +256,13 @@ class _ExercisePickerState extends ConsumerState<_ExercisePicker> {
                                 ),
                                 child: Row(
                                   children: [
-                                    Container(
+                                    ExerciseMediaView(
+                                      exerciseId: exercise.id,
+                                      kind: ExerciseMediaKind.thumbnail,
+                                      equipment: exercise.equipmentLabel,
                                       width: 52,
                                       height: 52,
-                                      clipBehavior: Clip.antiAlias,
-                                      decoration: BoxDecoration(
-                                        border: Border.all(color: p.border),
-                                        borderRadius: BorderRadius.circular(10),
-                                        color: p.input,
-                                      ),
-                                      child: Center(
-                                        child: HugeIcon(
-                                          icon: HugeIcons
-                                              .strokeRoundedBodyPartMuscle,
-                                          size: 24,
-                                          color: searchHintColor,
-                                        ),
-                                      ),
+                                      borderRadius: 10,
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
