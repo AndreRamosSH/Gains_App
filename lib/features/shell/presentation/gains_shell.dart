@@ -16,8 +16,11 @@ import '../../routines/domain/routine_models.dart';
 import '../../routines/presentation/routine_screens.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../workout/data/active_workout_draft_store.dart';
+import '../../workout/data/active_workout_provider.dart';
 import '../../workout/domain/workout_session.dart';
 import '../../workout/presentation/workout_screen.dart';
+
+export '../../workout/data/active_workout_provider.dart';
 
 final selectedTabProvider = StateProvider<int>((ref) => 0);
 final homePreviewProvider = StateProvider<HomePreview>(
@@ -28,9 +31,7 @@ final homePreviewProvider = StateProvider<HomePreview>(
 /// `userSettingsProvider.themeMode` para persistirlo en Drift (`UserSettingsTable`).
 final previewThemeProvider =
     StateNotifierProvider<PreviewThemeNotifier, ThemeMode>((ref) {
-      final initial = ref.read(
-        userSettingsProvider.select((s) => s.themeMode),
-      );
+      final initial = ref.read(userSettingsProvider.select((s) => s.themeMode));
       final notifier = PreviewThemeNotifier(
         initial,
         (mode) => ref.read(userSettingsProvider.notifier).setThemeMode(mode),
@@ -61,10 +62,6 @@ class PreviewThemeNotifier extends StateController<ThemeMode> {
     super.state = value;
   }
 }
-
-final activeWorkoutProvider = StateProvider<WorkoutSessionController?>(
-  (ref) => null,
-);
 
 class GainsShell extends ConsumerStatefulWidget {
   const GainsShell({
@@ -247,6 +244,26 @@ class _GainsShellState extends ConsumerState<GainsShell> {
     );
     if (!mounted) return;
     if (result is WorkoutSummary || result == false) {
+      final draftStore = ref.read(activeWorkoutDraftStoreProvider);
+      try {
+        if (result is WorkoutSummary) {
+          // Primero confirma el historial. El borrador permite recuperar el
+          // entrenamiento si falla esta escritura o se interrumpe la app.
+          await ref.read(workoutHistoryProvider.notifier).addSession(result);
+        }
+        await draftStore.clearDraft();
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No se pudo guardar el entrenamiento. La sesión sigue disponible para reintentar.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
       _detachDraftListener(controller);
       if (identical(_ownedController, controller)) {
         _ownedController = null;
@@ -255,18 +272,11 @@ class _GainsShellState extends ConsumerState<GainsShell> {
         ref.read(activeWorkoutProvider.notifier).state = null;
       }
       controller.dispose();
-      final pendingWrites = <Future<void>>[
-        ref.read(activeWorkoutDraftStoreProvider).clearDraft(),
-      ];
       if (result is WorkoutSummary) {
-        pendingWrites.add(
-          ref.read(workoutHistoryProvider.notifier).addSession(result),
-        );
         ref.read(selectedTabProvider.notifier).state = 3;
       } else {
         ref.read(selectedTabProvider.notifier).state = 0;
       }
-      await Future.wait<void>(pendingWrites);
     } else {
       ref.read(selectedTabProvider.notifier).state = 0;
     }
@@ -346,6 +356,17 @@ class _GainsShellState extends ConsumerState<GainsShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<WorkoutSessionController?>(activeWorkoutProvider, (
+      previous,
+      next,
+    ) {
+      if (previous != null &&
+          next == null &&
+          identical(_ownedController, previous)) {
+        _detachDraftListener(previous);
+        _ownedController = null;
+      }
+    });
     final selected = ref.watch(selectedTabProvider);
     final preview = ref.watch(homePreviewProvider);
     final routines = ref.watch(routinesProvider);

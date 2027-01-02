@@ -5,6 +5,7 @@ import '../../features/profile/data/profile_store.dart';
 import '../../features/profile/domain/user_profile.dart';
 import '../../features/routines/data/routines_store.dart';
 import '../../features/workout/data/active_workout_draft_store.dart';
+import '../../features/workout/data/active_workout_provider.dart';
 import 'database_provider.dart';
 
 /// Función lectora de providers compatible con `WidgetRef.read`, `Ref.read` y
@@ -97,6 +98,14 @@ Future<void> resetAllDataWithReader(
     historyNotifier.flush(),
     draftStore.flush(),
   ]);
+
+  // Cierra una sesión minimizada antes de borrar sus datos. De otro modo la
+  // píldora seguiría visible y permitiría guardar una sesión después del reset.
+  final activeWorkout = read(activeWorkoutProvider);
+  if (activeWorkout != null) {
+    read(activeWorkoutProvider.notifier).state = null;
+    activeWorkout.dispose();
+  }
 
   await db.clearAllData();
 

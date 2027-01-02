@@ -204,7 +204,9 @@ class WorkoutSessionController extends ChangeNotifier {
             ? payload['routineId'] as String
             : null);
     final rawExerciseIndex = exerciseIndexOverride ?? payload['exerciseIndex'];
-    final exerciseIndex = rawExerciseIndex is num ? rawExerciseIndex.toInt() : 0;
+    final exerciseIndex = rawExerciseIndex is num
+        ? rawExerciseIndex.toInt()
+        : 0;
     final rawShowLoad = showLoadOverride ?? payload['showLoad'];
     final showLoad = rawShowLoad is bool ? rawShowLoad : false;
 
@@ -562,6 +564,9 @@ class WorkoutSessionController extends ChangeNotifier {
       }
     }
     return WorkoutSummary(
+      // El mismo entrenamiento conserva su ID al reintentar el guardado o
+      // recuperarse desde el borrador tras un cierre inesperado.
+      id: 'ws-${startedAt.microsecondsSinceEpoch}',
       routineName: routineName,
       duration: elapsed,
       completedSets: completedSets,

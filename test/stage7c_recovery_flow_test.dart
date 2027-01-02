@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gains/app/gains_app.dart';
+import 'package:gains/core/database/app_bootstrap.dart';
 import 'package:gains/core/database/database_provider.dart';
 import 'package:gains/core/database/gains_database.dart';
 import 'package:gains/features/history/data/history_store.dart';
@@ -12,6 +13,7 @@ import 'package:gains/features/routines/data/routines_store.dart';
 import 'package:gains/features/routines/domain/routine_models.dart';
 import 'package:gains/features/shell/presentation/gains_shell.dart';
 import 'package:gains/features/workout/data/active_workout_draft_store.dart';
+import 'package:gains/features/workout/domain/workout_session.dart';
 import 'package:gains/features/workout/presentation/workout_screen.dart';
 
 const _testRoutine = Routine(
@@ -61,15 +63,28 @@ Future<void> _pumpFreshApp(
   WidgetTester tester,
   GainsDatabase db, {
   Key? scopeKey,
+  List<Override> additionalOverrides = const [],
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       key: scopeKey ?? UniqueKey(),
-      overrides: [gainsDatabaseProvider.overrideWithValue(db)],
+      overrides: [
+        gainsDatabaseProvider.overrideWithValue(db),
+        ...additionalOverrides,
+      ],
       child: const GainsApp(),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+class _FailingHistoryStore extends WorkoutHistoryStore {
+  _FailingHistoryStore();
+
+  @override
+  Future<void> addSession(WorkoutSummary summary) async {
+    throw StateError('Fallo de escritura simulado');
+  }
 }
 
 Future<void> _unmountApp(WidgetTester tester) async {
@@ -122,6 +137,67 @@ void main() {
 
     tearDown(() async {
       await db.close();
+    });
+
+    testWidgets('restablecer datos descarta también la sesión minimizada', (
+      tester,
+    ) async {
+      await _configureViewport(tester);
+      await _seedProfileAndRoutine(db);
+      await _pumpFreshApp(tester, db);
+      await _startSessionDismissCoachmarkAndCompleteSet1(tester);
+
+      await tester.tap(find.byTooltip('Minimizar entrenamiento'));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(GainsShell)),
+      );
+      expect(container.read(activeWorkoutProvider), isNotNull);
+      expect(find.textContaining('Entreno activo'), findsWidgets);
+
+      await resetAllDataInContainer(container, keepProfile: true);
+      await tester.pumpAndSettle();
+
+      expect(container.read(activeWorkoutProvider), isNull);
+      expect(find.textContaining('Entreno activo'), findsNothing);
+      expect(await db.select(db.activeWorkoutDraftsTable).get(), isEmpty);
+      await _unmountApp(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('fallo de guardado conserva el borrador para reintentar', (
+      tester,
+    ) async {
+      await _configureViewport(tester);
+      await _seedProfileAndRoutine(db);
+      await _pumpFreshApp(
+        tester,
+        db,
+        additionalOverrides: [
+          workoutHistoryProvider.overrideWith((ref) => _FailingHistoryStore()),
+        ],
+      );
+      await _startSessionDismissCoachmarkAndCompleteSet1(tester);
+      await tester.tap(find.byTooltip('Terminar entrenamiento'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terminar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar en Historial'));
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(GainsShell)),
+      );
+      expect(container.read(activeWorkoutProvider), isNotNull);
+      expect(
+        find.textContaining('No se pudo guardar el entrenamiento'),
+        findsOneWidget,
+      );
+      expect(await db.select(db.activeWorkoutDraftsTable).get(), isNotEmpty);
+      expect(await db.select(db.workoutSessionsTable).get(), isEmpty);
+
+      await _unmountApp(tester);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(
@@ -283,7 +359,10 @@ void main() {
         // Verificar Progreso (racha activa 1 SEM y 480 kg de volumen = 60 kg x 8 reps).
         await tester.tap(find.byTooltip('Progreso'));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('progress_attendance_card')), findsOneWidget);
+        expect(
+          find.byKey(const Key('progress_attendance_card')),
+          findsOneWidget,
+        );
         expect(find.text('1 SEM'), findsOneWidget);
         expect(find.byKey(const Key('progress_volume_card')), findsOneWidget);
         expect(find.text('480 kg'), findsOneWidget);
