@@ -36,21 +36,26 @@ class WorkoutSet {
     required this.weight,
     required this.reps,
     this.completed = false,
+    this.weightValid = true,
+    this.repsValid = true,
+    this.revision = 0,
   });
   double weight;
   int reps;
   bool completed;
-  bool weightValid = true;
-  bool repsValid = true;
-  int revision = 0;
+  bool weightValid;
+  bool repsValid;
+  int revision;
 }
 
 class WorkoutExerciseProgress {
-  WorkoutExerciseProgress(this.exercise)
-    : sets = List.generate(
-        exercise.sets,
-        (_) => WorkoutSet(weight: exercise.weight, reps: exercise.reps),
-      );
+  WorkoutExerciseProgress(this.exercise, {List<WorkoutSet>? sets})
+    : sets =
+          sets ??
+          List.generate(
+            exercise.sets,
+            (_) => WorkoutSet(weight: exercise.weight, reps: exercise.reps),
+          );
   final WorkoutExercise exercise;
   final List<WorkoutSet> sets;
 }
@@ -76,6 +81,7 @@ class WorkoutSummary {
     required this.completedSets,
     required this.volume,
     required this.exercises,
+    this.id,
     this.personalRecord,
     this.personalRecordExerciseName,
     this.completedAt,
@@ -83,6 +89,7 @@ class WorkoutSummary {
     this.totalSets,
     this.notes,
   });
+  final String? id;
   final String routineName;
   final Duration duration;
   final int completedSets;
@@ -107,6 +114,219 @@ class WorkoutSessionController extends ChangeNotifier {
        _now = now ?? DateTime.now,
        progress = exercises.map(WorkoutExerciseProgress.new).toList() {
     startedAt = _now();
+    _startTicker();
+  }
+
+  /// Restaura una sesión activa a partir de su estado persistido.
+  ///
+  /// Conserva `restUntil` y `restBaseDuration` solo si el descanso sigue en el
+  /// futuro respecto a `now`; si ya expiró, los descarta dejando ambos en `null`.
+  WorkoutSessionController.restore({
+    required this.routineName,
+    required List<WorkoutExerciseProgress> progress,
+    required this.startedAt,
+    this.routineId,
+    int exerciseIndex = 0,
+    this.showLoad = false,
+    DateTime? restUntil,
+    Duration? restBaseDuration,
+    DateTime Function()? now,
+  }) : assert(progress.isNotEmpty),
+       _now = now ?? DateTime.now,
+       progress = [
+         for (final entry in progress)
+           WorkoutExerciseProgress(
+             entry.exercise,
+             sets: entry.sets.isEmpty
+                 ? null
+                 : [
+                     for (final set in entry.sets)
+                       WorkoutSet(
+                         weight: set.weight,
+                         reps: set.reps,
+                         completed: set.completed,
+                         weightValid: set.weightValid,
+                         repsValid: set.repsValid,
+                         revision: set.revision,
+                       ),
+                   ],
+           ),
+       ],
+       exerciseIndex = exerciseIndex.clamp(0, progress.length - 1) {
+    if (restUntil != null && _now().isBefore(restUntil)) {
+      this.restUntil = restUntil;
+      _restBaseDuration =
+          restBaseDuration != null && restBaseDuration > Duration.zero
+          ? restBaseDuration
+          : null;
+    } else {
+      this.restUntil = null;
+      _restBaseDuration = null;
+    }
+    _startTicker();
+  }
+
+  /// Reconstruye un [WorkoutSessionController] desde el mapa generado por
+  /// [toDraftPayload]. Devuelve `null` si el payload está incompleto o corrupto.
+  static WorkoutSessionController? fromDraftPayload(
+    Map<String, dynamic> payload, {
+    DateTime Function()? now,
+    String? routineIdOverride,
+    String? routineNameOverride,
+    DateTime? startedAtOverride,
+    int? exerciseIndexOverride,
+    bool? showLoadOverride,
+    DateTime? restUntilOverride,
+    bool hasRestUntilOverride = false,
+    Duration? restBaseDurationOverride,
+    bool hasRestBaseDurationOverride = false,
+  }) {
+    final routineName =
+        routineNameOverride ??
+        (payload['routineName'] is String
+            ? payload['routineName'] as String
+            : null);
+    if (routineName == null || routineName.isEmpty) return null;
+
+    final startedAt =
+        startedAtOverride ??
+        (payload['startedAt'] is String
+            ? DateTime.tryParse(payload['startedAt'] as String)
+            : null);
+    if (startedAt == null) return null;
+
+    final progress = parseDraftProgress(payload);
+    if (progress == null || progress.isEmpty) return null;
+
+    final routineId =
+        routineIdOverride ??
+        (payload['routineId'] is String
+            ? payload['routineId'] as String
+            : null);
+    final rawExerciseIndex = exerciseIndexOverride ?? payload['exerciseIndex'];
+    final exerciseIndex = rawExerciseIndex is num ? rawExerciseIndex.toInt() : 0;
+    final rawShowLoad = showLoadOverride ?? payload['showLoad'];
+    final showLoad = rawShowLoad is bool ? rawShowLoad : false;
+
+    final DateTime? restUntil = hasRestUntilOverride
+        ? restUntilOverride
+        : (payload['restUntil'] is String
+              ? DateTime.tryParse(payload['restUntil'] as String)
+              : null);
+    final Duration? restBaseDuration = hasRestBaseDurationOverride
+        ? restBaseDurationOverride
+        : (payload['restBaseSeconds'] is num
+              ? Duration(seconds: (payload['restBaseSeconds'] as num).toInt())
+              : null);
+
+    return WorkoutSessionController.restore(
+      routineId: routineId,
+      routineName: routineName,
+      startedAt: startedAt,
+      exerciseIndex: exerciseIndex,
+      showLoad: showLoad,
+      restUntil: restUntil,
+      restBaseDuration: restBaseDuration,
+      progress: progress,
+      now: now,
+    );
+  }
+
+  /// Extrae y valida la lista de [WorkoutExerciseProgress] de un payload JSON.
+  static List<WorkoutExerciseProgress>? parseDraftProgress(
+    Map<String, dynamic> payload,
+  ) {
+    final rawExercises = payload['exercises'];
+    if (rawExercises is! List || rawExercises.isEmpty) return null;
+
+    final parsed = <WorkoutExerciseProgress>[];
+    for (final rawEntry in rawExercises) {
+      if (rawEntry is! Map) return null;
+      final rawExercise = rawEntry['exercise'];
+      if (rawExercise is! Map) return null;
+
+      final id = rawExercise['id'];
+      final name = rawExercise['name'];
+      final muscle = rawExercise['muscle'];
+      final equipment = rawExercise['equipment'];
+      final setsCount = rawExercise['sets'];
+      final reps = rawExercise['reps'];
+      final weight = rawExercise['weight'];
+      final restSeconds = rawExercise['restSeconds'];
+      final imageAsset = rawExercise['imageAsset'];
+      final previousWeight = rawExercise['previousWeight'];
+
+      if (id is! String ||
+          name is! String ||
+          muscle is! String ||
+          equipment is! String ||
+          setsCount is! num ||
+          reps is! num ||
+          weight is! num) {
+        return null;
+      }
+      final safeSets = setsCount.toInt();
+      final safeReps = reps.toInt();
+      final safeWeight = weight.toDouble();
+      final safeRest = restSeconds is num ? restSeconds.toInt() : 90;
+      if (safeSets <= 0 ||
+          safeReps <= 0 ||
+          !safeWeight.isFinite ||
+          safeWeight < 0 ||
+          safeRest < 0) {
+        return null;
+      }
+
+      final exercise = WorkoutExercise(
+        id: id,
+        name: name,
+        muscle: muscle,
+        equipment: equipment,
+        sets: safeSets,
+        reps: safeReps,
+        weight: safeWeight,
+        restSeconds: safeRest,
+        imageAsset: imageAsset is String ? imageAsset : null,
+        previousWeight: previousWeight is num
+            ? previousWeight.toDouble()
+            : null,
+      );
+
+      final rawSets = rawEntry['sets'];
+      final restoredSets = <WorkoutSet>[];
+      if (rawSets is List) {
+        for (final rawSet in rawSets) {
+          if (rawSet is! Map) return null;
+          final setWeight = rawSet['weight'];
+          final setReps = rawSet['reps'];
+          final completed = rawSet['completed'];
+          final weightValid = rawSet['weightValid'];
+          final repsValid = rawSet['repsValid'];
+          if (setWeight is! num || setReps is! num) return null;
+          final weightDouble = setWeight.toDouble();
+          if (!weightDouble.isFinite || weightDouble < 0) return null;
+          restoredSets.add(
+            WorkoutSet(
+              weight: weightDouble,
+              reps: math.max(0, setReps.toInt()),
+              completed: completed is bool ? completed : false,
+              weightValid: weightValid is bool ? weightValid : true,
+              repsValid: repsValid is bool ? repsValid : true,
+            ),
+          );
+        }
+      }
+      parsed.add(
+        WorkoutExerciseProgress(
+          exercise,
+          sets: restoredSets.isEmpty ? null : restoredSets,
+        ),
+      );
+    }
+    return parsed;
+  }
+
+  void _startTicker() {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (restUntil != null && !_now().isBefore(restUntil!)) {
         restUntil = null;
@@ -127,8 +347,56 @@ class WorkoutSessionController extends ChangeNotifier {
   int exerciseIndex = 0;
   bool showLoad = false;
   Duration? _restBaseDuration;
+  int _stateRevision = 0;
+
+  /// Contador de versión que solo incrementa ante mutaciones persistibles del
+  /// usuario (nunca en los ticks de 1 segundo del cronómetro).
+  int get stateRevision => _stateRevision;
+
+  /// Duración base explícita del descanso activo, si se inició uno.
+  Duration? get restBaseDuration => _restBaseDuration;
+
   Duration get restDuration =>
       _restBaseDuration ?? Duration(seconds: current.exercise.restSeconds);
+
+  /// Serializa el estado completo de la sesión activa a un mapa JSON puro.
+  Map<String, dynamic> toDraftPayload() => <String, dynamic>{
+    'version': 1,
+    'routineId': routineId,
+    'routineName': routineName,
+    'startedAt': startedAt.toIso8601String(),
+    'exerciseIndex': exerciseIndex,
+    'showLoad': showLoad,
+    'restUntil': restUntil?.toIso8601String(),
+    'restBaseSeconds': _restBaseDuration?.inSeconds,
+    'exercises': [
+      for (final entry in progress)
+        <String, dynamic>{
+          'exercise': <String, dynamic>{
+            'id': entry.exercise.id,
+            'name': entry.exercise.name,
+            'muscle': entry.exercise.muscle,
+            'equipment': entry.exercise.equipment,
+            'sets': entry.exercise.sets,
+            'reps': entry.exercise.reps,
+            'weight': entry.exercise.weight,
+            'restSeconds': entry.exercise.restSeconds,
+            'imageAsset': entry.exercise.imageAsset,
+            'previousWeight': entry.exercise.previousWeight,
+          },
+          'sets': [
+            for (final set in entry.sets)
+              <String, dynamic>{
+                'weight': set.weight,
+                'reps': set.reps,
+                'completed': set.completed,
+                'weightValid': set.weightValid,
+                'repsValid': set.repsValid,
+              },
+          ],
+        },
+    ],
+  };
 
   WorkoutExerciseProgress get current => progress[exerciseIndex];
   Duration get elapsed => (finishedAt ?? _now()).difference(startedAt);
@@ -149,12 +417,14 @@ class WorkoutSessionController extends ChangeNotifier {
 
   void setMode(bool load) {
     showLoad = load;
+    _stateRevision++;
     notifyListeners();
   }
 
   void selectExercise(int index) {
     if (index < 0 || index >= progress.length) return;
     exerciseIndex = index;
+    _stateRevision++;
     notifyListeners();
   }
 
@@ -162,6 +432,7 @@ class WorkoutSessionController extends ChangeNotifier {
     final set = current.sets[index];
     if (weight != null && weight.isFinite && weight >= 0) set.weight = weight;
     if (reps != null && reps >= 0) set.reps = reps;
+    _stateRevision++;
     notifyListeners();
   }
 
@@ -176,6 +447,7 @@ class WorkoutSessionController extends ChangeNotifier {
     if (set.weightValid) {
       set.weight = weightToKg(value!, unit);
     }
+    _stateRevision++;
     notifyListeners();
   }
 
@@ -184,6 +456,7 @@ class WorkoutSessionController extends ChangeNotifier {
     final value = int.tryParse(input);
     set.repsValid = value != null && value > 0;
     if (set.repsValid) set.reps = value!;
+    _stateRevision++;
     notifyListeners();
   }
 
@@ -194,12 +467,14 @@ class WorkoutSessionController extends ChangeNotifier {
     set.weight = nextWeight < 1e-9 ? 0.0 : nextWeight;
     set.weightValid = true;
     set.revision++;
+    _stateRevision++;
     notifyListeners();
   }
 
   void addSet() {
     final previous = current.sets.last;
     current.sets.add(WorkoutSet(weight: previous.weight, reps: previous.reps));
+    _stateRevision++;
     notifyListeners();
   }
 
@@ -214,6 +489,7 @@ class WorkoutSessionController extends ChangeNotifier {
       _restBaseDuration = Duration(seconds: current.exercise.restSeconds);
       restUntil = _now().add(_restBaseDuration!);
     }
+    _stateRevision++;
     notifyListeners();
     return true;
   }
@@ -221,6 +497,7 @@ class WorkoutSessionController extends ChangeNotifier {
   void startRest() {
     _restBaseDuration = Duration(seconds: current.exercise.restSeconds);
     restUntil = _now().add(_restBaseDuration!);
+    _stateRevision++;
     notifyListeners();
   }
 
@@ -231,12 +508,14 @@ class WorkoutSessionController extends ChangeNotifier {
       restUntil = null;
       _restBaseDuration = null;
     }
+    _stateRevision++;
     notifyListeners();
   }
 
   void skipRest() {
     restUntil = null;
     _restBaseDuration = null;
+    _stateRevision++;
     notifyListeners();
   }
 
@@ -245,6 +524,7 @@ class WorkoutSessionController extends ChangeNotifier {
     _ticker.cancel();
     restUntil = null;
     _restBaseDuration = null;
+    _stateRevision++;
     notifyListeners();
   }
 
