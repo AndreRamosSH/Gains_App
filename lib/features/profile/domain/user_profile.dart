@@ -121,12 +121,12 @@ class UserProfile {
     required this.weightKg,
     required this.targetWeightKg,
     required this.trainingDays,
-    this.membershipExpiry = '28 OCT',
+    this.membershipExpiry = '',
   });
 
   factory UserProfile.fromOnboarding(
     OnboardingProfile profile, {
-    String membershipExpiry = '28 OCT',
+    String membershipExpiry = '',
   }) => UserProfile(
     name: profile.name,
     avatar: profile.avatar,
@@ -136,6 +136,17 @@ class UserProfile {
     targetWeightKg: profile.targetWeightKg,
     trainingDays: profile.trainingDays,
     membershipExpiry: membershipExpiry,
+  );
+
+  static const empty = UserProfile(
+    name: '',
+    avatar: 'Masculino',
+    age: 25,
+    heightCm: 170,
+    weightKg: 70,
+    targetWeightKg: 70,
+    trainingDays: 4,
+    membershipExpiry: '',
   );
 
   static const demo = UserProfile(
@@ -236,6 +247,8 @@ class UserSettings {
     this.previewEmptyData = false,
     this.themeMode = ThemeMode.light,
     this.coachmarkSeen = false,
+    this.homeCoachmarkSeen = false,
+    this.progressCoachmarkSeen = false,
   }) : assert(restTimerSeconds >= 0);
 
   final WeightUnit weightUnit;
@@ -245,6 +258,12 @@ class UserSettings {
   final bool previewEmptyData;
   final ThemeMode themeMode;
   final bool coachmarkSeen;
+  final bool homeCoachmarkSeen;
+  final bool progressCoachmarkSeen;
+
+  /// Indica si queda algún paso pendiente del tour guiado de 3 pasos.
+  bool get hasPendingTour =>
+      !homeCoachmarkSeen || !coachmarkSeen || !progressCoachmarkSeen;
 
   UserSettings copyWith({
     WeightUnit? weightUnit,
@@ -254,6 +273,8 @@ class UserSettings {
     bool? previewEmptyData,
     ThemeMode? themeMode,
     bool? coachmarkSeen,
+    bool? homeCoachmarkSeen,
+    bool? progressCoachmarkSeen,
   }) => UserSettings(
     weightUnit: weightUnit ?? this.weightUnit,
     restTimerSeconds: restTimerSeconds ?? this.restTimerSeconds,
@@ -262,6 +283,9 @@ class UserSettings {
     previewEmptyData: previewEmptyData ?? this.previewEmptyData,
     themeMode: themeMode ?? this.themeMode,
     coachmarkSeen: coachmarkSeen ?? this.coachmarkSeen,
+    homeCoachmarkSeen: homeCoachmarkSeen ?? this.homeCoachmarkSeen,
+    progressCoachmarkSeen:
+        progressCoachmarkSeen ?? this.progressCoachmarkSeen,
   );
 
   @override
@@ -275,7 +299,9 @@ class UserSettings {
           hapticFeedback == other.hapticFeedback &&
           previewEmptyData == other.previewEmptyData &&
           themeMode == other.themeMode &&
-          coachmarkSeen == other.coachmarkSeen;
+          coachmarkSeen == other.coachmarkSeen &&
+          homeCoachmarkSeen == other.homeCoachmarkSeen &&
+          progressCoachmarkSeen == other.progressCoachmarkSeen;
 
   @override
   int get hashCode => Object.hash(
@@ -286,5 +312,7 @@ class UserSettings {
     previewEmptyData,
     themeMode,
     coachmarkSeen,
+    homeCoachmarkSeen,
+    progressCoachmarkSeen,
   );
 }

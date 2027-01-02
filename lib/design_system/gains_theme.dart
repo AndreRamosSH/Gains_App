@@ -106,17 +106,6 @@ extension GainsThemeContext on BuildContext {
   GainsPalette get gains => Theme.of(this).extension<GainsPalette>()!;
 }
 
-/// Alias usados en la primera vista, conservados mientras se migra la interfaz.
-abstract final class GainsColors {
-  static const background = Color(0xfff8fafc);
-  static const primary = Color(0xff2563eb);
-  static const text = Color(0xff0f172a);
-  static const secondary = Color(0xff475569);
-  static const muted = Color(0xff94a3b8);
-  static const border = Color(0xffe2e8f0);
-  static const gold = Color(0xffd97706);
-}
-
 abstract final class GainsTheme {
   static ThemeData make(GainsPalette p, Brightness brightness) {
     final scheme = ColorScheme.fromSeed(

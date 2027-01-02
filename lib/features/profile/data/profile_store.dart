@@ -176,6 +176,8 @@ class UserSettingsStore extends StateNotifier<UserSettings> {
       previewEmptyData: state.previewEmptyData,
       themeMode: _themeModeFromDb(row.themeMode),
       coachmarkSeen: row.coachmarkSeen,
+      homeCoachmarkSeen: row.homeCoachmarkSeen,
+      progressCoachmarkSeen: row.progressCoachmarkSeen,
     );
   }
 
@@ -226,6 +228,40 @@ class UserSettingsStore extends StateNotifier<UserSettings> {
     return _persistSettings(next);
   }
 
+  Future<void> setHomeCoachmarkSeen(bool seen) {
+    final next = state.copyWith(homeCoachmarkSeen: seen);
+    state = next;
+    return _persistSettings(next);
+  }
+
+  Future<void> setProgressCoachmarkSeen(bool seen) {
+    final next = state.copyWith(progressCoachmarkSeen: seen);
+    state = next;
+    return _persistSettings(next);
+  }
+
+  /// Marca los 3 pasos del tour guiado como vistos y persiste el cambio.
+  Future<void> markAllCoachmarksSeen() {
+    final next = state.copyWith(
+      homeCoachmarkSeen: true,
+      coachmarkSeen: true,
+      progressCoachmarkSeen: true,
+    );
+    state = next;
+    return _persistSettings(next);
+  }
+
+  /// Reinicia los 3 pasos del tour guiado para poder repetir la guía.
+  Future<void> resetTour() {
+    final next = state.copyWith(
+      homeCoachmarkSeen: false,
+      coachmarkSeen: false,
+      progressCoachmarkSeen: false,
+    );
+    state = next;
+    return _persistSettings(next);
+  }
+
   void setPreviewEmptyData(bool enabled) {
     state = state.copyWith(previewEmptyData: enabled);
   }
@@ -254,6 +290,8 @@ class UserSettingsStore extends StateNotifier<UserSettings> {
                 hapticFeedback: Value(settings.hapticFeedback),
                 themeMode: Value(_themeModeToDb(settings.themeMode)),
                 coachmarkSeen: Value(settings.coachmarkSeen),
+                homeCoachmarkSeen: Value(settings.homeCoachmarkSeen),
+                progressCoachmarkSeen: Value(settings.progressCoachmarkSeen),
                 updatedAt: Value(DateTime.now()),
               ),
             );

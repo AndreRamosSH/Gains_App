@@ -64,6 +64,9 @@ void main() {
         expect(settings.hapticFeedback, isTrue);
         expect(settings.themeMode, ThemeMode.light);
         expect(settings.coachmarkSeen, isFalse);
+        expect(settings.homeCoachmarkSeen, isFalse);
+        expect(settings.progressCoachmarkSeen, isFalse);
+        expect(settings.hasPendingTour, isTrue);
         expect(settings.previewEmptyData, isFalse);
 
         // Idempotencia de appHydrationProvider al re-ejecutarse.
@@ -91,6 +94,7 @@ void main() {
         await container1
             .read(profileProvider.notifier)
             .setFromOnboarding(onboarding);
+        expect(container1.read(profileProvider)?.membershipExpiry, '');
         await container1
             .read(profileProvider.notifier)
             .updateProfile(
@@ -136,6 +140,8 @@ void main() {
         await settingsNotifier.setAutoStartRest(false);
         await settingsNotifier.setHapticFeedback(false);
         await settingsNotifier.setThemeMode(ThemeMode.dark);
+        await settingsNotifier.setHomeCoachmarkSeen(true);
+        await settingsNotifier.setProgressCoachmarkSeen(true);
         settingsNotifier.setPreviewEmptyData(true);
 
         // Marca el coachmark usando la API histórica de workout_screen.dart.
@@ -143,6 +149,7 @@ void main() {
         container1.read(workoutCoachmarkSeenProvider.notifier).state = true;
         expect(container1.read(workoutCoachmarkSeenProvider), isTrue);
         expect(container1.read(userSettingsProvider).coachmarkSeen, isTrue);
+        expect(container1.read(userSettingsProvider).hasPendingTour, isFalse);
         await settingsNotifier.flush();
         container1.dispose();
 
@@ -156,20 +163,50 @@ void main() {
         expect(hydrated.hapticFeedback, isFalse);
         expect(hydrated.themeMode, ThemeMode.dark);
         expect(hydrated.coachmarkSeen, isTrue);
+        expect(hydrated.homeCoachmarkSeen, isTrue);
+        expect(hydrated.progressCoachmarkSeen, isTrue);
+        expect(hydrated.hasPendingTour, isFalse);
         expect(hydrated.previewEmptyData, isFalse);
         expect(container2.read(workoutCoachmarkSeenProvider), isTrue);
 
+        // resetTour() reinicia los 3 pasos y sincroniza workoutCoachmarkSeenProvider.
+        await container2.read(userSettingsProvider.notifier).resetTour();
+        expect(container2.read(workoutCoachmarkSeenProvider), isFalse);
+        expect(container2.read(userSettingsProvider).hasPendingTour, isTrue);
+        container2.dispose();
+
+        final container2b = createContainer();
+        await container2b.read(appHydrationProvider.future);
+        final afterResetTour = container2b.read(userSettingsProvider);
+        expect(afterResetTour.homeCoachmarkSeen, isFalse);
+        expect(afterResetTour.coachmarkSeen, isFalse);
+        expect(afterResetTour.progressCoachmarkSeen, isFalse);
+        expect(afterResetTour.themeMode, ThemeMode.dark);
+        expect(container2b.read(workoutCoachmarkSeenProvider), isFalse);
+
+        // markAllCoachmarksSeen() marca los 3 pasos y persiste.
+        await container2b
+            .read(userSettingsProvider.notifier)
+            .markAllCoachmarksSeen();
+        expect(container2b.read(workoutCoachmarkSeenProvider), isTrue);
+        expect(container2b.read(userSettingsProvider).hasPendingTour, isFalse);
+
         // Verifica también ThemeMode.system.
-        await container2
+        await container2b
             .read(userSettingsProvider.notifier)
             .setThemeMode(ThemeMode.system);
-        container2.dispose();
+        container2b.dispose();
 
         final container3 = createContainer();
         await container3.read(appHydrationProvider.future);
         expect(
           container3.read(userSettingsProvider).themeMode,
           ThemeMode.system,
+        );
+        expect(container3.read(userSettingsProvider).homeCoachmarkSeen, isTrue);
+        expect(
+          container3.read(userSettingsProvider).progressCoachmarkSeen,
+          isTrue,
         );
         expect(container3.read(workoutCoachmarkSeenProvider), isTrue);
 

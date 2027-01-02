@@ -100,7 +100,7 @@ class $UserProfilesTable extends UserProfiles
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultValue: const Constant('28 OCT'),
+    defaultValue: const Constant(''),
   );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
@@ -683,7 +683,7 @@ class $UserSettingsTableTable extends UserSettingsTable
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultValue: const Constant('system'),
+    defaultValue: const Constant('light'),
   );
   static const VerificationMeta _coachmarkSeenMeta = const VerificationMeta(
     'coachmarkSeen',
@@ -700,6 +700,36 @@ class $UserSettingsTableTable extends UserSettingsTable
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _homeCoachmarkSeenMeta = const VerificationMeta(
+    'homeCoachmarkSeen',
+  );
+  @override
+  late final GeneratedColumn<bool> homeCoachmarkSeen = GeneratedColumn<bool>(
+    'home_coachmark_seen',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("home_coachmark_seen" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _progressCoachmarkSeenMeta =
+      const VerificationMeta('progressCoachmarkSeen');
+  @override
+  late final GeneratedColumn<bool> progressCoachmarkSeen =
+      GeneratedColumn<bool>(
+        'progress_coachmark_seen',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("progress_coachmark_seen" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -721,6 +751,8 @@ class $UserSettingsTableTable extends UserSettingsTable
     hapticFeedback,
     themeMode,
     coachmarkSeen,
+    homeCoachmarkSeen,
+    progressCoachmarkSeen,
     updatedAt,
   ];
   @override
@@ -786,6 +818,24 @@ class $UserSettingsTableTable extends UserSettingsTable
         ),
       );
     }
+    if (data.containsKey('home_coachmark_seen')) {
+      context.handle(
+        _homeCoachmarkSeenMeta,
+        homeCoachmarkSeen.isAcceptableOrUnknown(
+          data['home_coachmark_seen']!,
+          _homeCoachmarkSeenMeta,
+        ),
+      );
+    }
+    if (data.containsKey('progress_coachmark_seen')) {
+      context.handle(
+        _progressCoachmarkSeenMeta,
+        progressCoachmarkSeen.isAcceptableOrUnknown(
+          data['progress_coachmark_seen']!,
+          _progressCoachmarkSeenMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -829,6 +879,14 @@ class $UserSettingsTableTable extends UserSettingsTable
         DriftSqlType.bool,
         data['${effectivePrefix}coachmark_seen'],
       )!,
+      homeCoachmarkSeen: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}home_coachmark_seen'],
+      )!,
+      progressCoachmarkSeen: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}progress_coachmark_seen'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -854,6 +912,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
   /// Tema visual: `'light'`, `'dark'` o `'system'`.
   final String themeMode;
   final bool coachmarkSeen;
+  final bool homeCoachmarkSeen;
+  final bool progressCoachmarkSeen;
   final DateTime updatedAt;
   const UserSettingsRow({
     required this.id,
@@ -863,6 +923,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
     required this.hapticFeedback,
     required this.themeMode,
     required this.coachmarkSeen,
+    required this.homeCoachmarkSeen,
+    required this.progressCoachmarkSeen,
     required this.updatedAt,
   });
   @override
@@ -875,6 +937,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
     map['haptic_feedback'] = Variable<bool>(hapticFeedback);
     map['theme_mode'] = Variable<String>(themeMode);
     map['coachmark_seen'] = Variable<bool>(coachmarkSeen);
+    map['home_coachmark_seen'] = Variable<bool>(homeCoachmarkSeen);
+    map['progress_coachmark_seen'] = Variable<bool>(progressCoachmarkSeen);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -888,6 +952,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
       hapticFeedback: Value(hapticFeedback),
       themeMode: Value(themeMode),
       coachmarkSeen: Value(coachmarkSeen),
+      homeCoachmarkSeen: Value(homeCoachmarkSeen),
+      progressCoachmarkSeen: Value(progressCoachmarkSeen),
       updatedAt: Value(updatedAt),
     );
   }
@@ -905,6 +971,10 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
       hapticFeedback: serializer.fromJson<bool>(json['hapticFeedback']),
       themeMode: serializer.fromJson<String>(json['themeMode']),
       coachmarkSeen: serializer.fromJson<bool>(json['coachmarkSeen']),
+      homeCoachmarkSeen: serializer.fromJson<bool>(json['homeCoachmarkSeen']),
+      progressCoachmarkSeen: serializer.fromJson<bool>(
+        json['progressCoachmarkSeen'],
+      ),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -919,6 +989,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
       'hapticFeedback': serializer.toJson<bool>(hapticFeedback),
       'themeMode': serializer.toJson<String>(themeMode),
       'coachmarkSeen': serializer.toJson<bool>(coachmarkSeen),
+      'homeCoachmarkSeen': serializer.toJson<bool>(homeCoachmarkSeen),
+      'progressCoachmarkSeen': serializer.toJson<bool>(progressCoachmarkSeen),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -931,6 +1003,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
     bool? hapticFeedback,
     String? themeMode,
     bool? coachmarkSeen,
+    bool? homeCoachmarkSeen,
+    bool? progressCoachmarkSeen,
     DateTime? updatedAt,
   }) => UserSettingsRow(
     id: id ?? this.id,
@@ -940,6 +1014,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
     hapticFeedback: hapticFeedback ?? this.hapticFeedback,
     themeMode: themeMode ?? this.themeMode,
     coachmarkSeen: coachmarkSeen ?? this.coachmarkSeen,
+    homeCoachmarkSeen: homeCoachmarkSeen ?? this.homeCoachmarkSeen,
+    progressCoachmarkSeen: progressCoachmarkSeen ?? this.progressCoachmarkSeen,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   UserSettingsRow copyWithCompanion(UserSettingsTableCompanion data) {
@@ -961,6 +1037,12 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
       coachmarkSeen: data.coachmarkSeen.present
           ? data.coachmarkSeen.value
           : this.coachmarkSeen,
+      homeCoachmarkSeen: data.homeCoachmarkSeen.present
+          ? data.homeCoachmarkSeen.value
+          : this.homeCoachmarkSeen,
+      progressCoachmarkSeen: data.progressCoachmarkSeen.present
+          ? data.progressCoachmarkSeen.value
+          : this.progressCoachmarkSeen,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -975,6 +1057,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
           ..write('hapticFeedback: $hapticFeedback, ')
           ..write('themeMode: $themeMode, ')
           ..write('coachmarkSeen: $coachmarkSeen, ')
+          ..write('homeCoachmarkSeen: $homeCoachmarkSeen, ')
+          ..write('progressCoachmarkSeen: $progressCoachmarkSeen, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -989,6 +1073,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
     hapticFeedback,
     themeMode,
     coachmarkSeen,
+    homeCoachmarkSeen,
+    progressCoachmarkSeen,
     updatedAt,
   );
   @override
@@ -1002,6 +1088,8 @@ class UserSettingsRow extends DataClass implements Insertable<UserSettingsRow> {
           other.hapticFeedback == this.hapticFeedback &&
           other.themeMode == this.themeMode &&
           other.coachmarkSeen == this.coachmarkSeen &&
+          other.homeCoachmarkSeen == this.homeCoachmarkSeen &&
+          other.progressCoachmarkSeen == this.progressCoachmarkSeen &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -1013,6 +1101,8 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
   final Value<bool> hapticFeedback;
   final Value<String> themeMode;
   final Value<bool> coachmarkSeen;
+  final Value<bool> homeCoachmarkSeen;
+  final Value<bool> progressCoachmarkSeen;
   final Value<DateTime> updatedAt;
   const UserSettingsTableCompanion({
     this.id = const Value.absent(),
@@ -1022,6 +1112,8 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
     this.hapticFeedback = const Value.absent(),
     this.themeMode = const Value.absent(),
     this.coachmarkSeen = const Value.absent(),
+    this.homeCoachmarkSeen = const Value.absent(),
+    this.progressCoachmarkSeen = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   UserSettingsTableCompanion.insert({
@@ -1032,6 +1124,8 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
     this.hapticFeedback = const Value.absent(),
     this.themeMode = const Value.absent(),
     this.coachmarkSeen = const Value.absent(),
+    this.homeCoachmarkSeen = const Value.absent(),
+    this.progressCoachmarkSeen = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   static Insertable<UserSettingsRow> custom({
@@ -1042,6 +1136,8 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
     Expression<bool>? hapticFeedback,
     Expression<String>? themeMode,
     Expression<bool>? coachmarkSeen,
+    Expression<bool>? homeCoachmarkSeen,
+    Expression<bool>? progressCoachmarkSeen,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
@@ -1052,6 +1148,9 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
       if (hapticFeedback != null) 'haptic_feedback': hapticFeedback,
       if (themeMode != null) 'theme_mode': themeMode,
       if (coachmarkSeen != null) 'coachmark_seen': coachmarkSeen,
+      if (homeCoachmarkSeen != null) 'home_coachmark_seen': homeCoachmarkSeen,
+      if (progressCoachmarkSeen != null)
+        'progress_coachmark_seen': progressCoachmarkSeen,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
@@ -1064,6 +1163,8 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
     Value<bool>? hapticFeedback,
     Value<String>? themeMode,
     Value<bool>? coachmarkSeen,
+    Value<bool>? homeCoachmarkSeen,
+    Value<bool>? progressCoachmarkSeen,
     Value<DateTime>? updatedAt,
   }) {
     return UserSettingsTableCompanion(
@@ -1074,6 +1175,9 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
       hapticFeedback: hapticFeedback ?? this.hapticFeedback,
       themeMode: themeMode ?? this.themeMode,
       coachmarkSeen: coachmarkSeen ?? this.coachmarkSeen,
+      homeCoachmarkSeen: homeCoachmarkSeen ?? this.homeCoachmarkSeen,
+      progressCoachmarkSeen:
+          progressCoachmarkSeen ?? this.progressCoachmarkSeen,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -1102,6 +1206,14 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
     if (coachmarkSeen.present) {
       map['coachmark_seen'] = Variable<bool>(coachmarkSeen.value);
     }
+    if (homeCoachmarkSeen.present) {
+      map['home_coachmark_seen'] = Variable<bool>(homeCoachmarkSeen.value);
+    }
+    if (progressCoachmarkSeen.present) {
+      map['progress_coachmark_seen'] = Variable<bool>(
+        progressCoachmarkSeen.value,
+      );
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -1118,6 +1230,8 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
           ..write('hapticFeedback: $hapticFeedback, ')
           ..write('themeMode: $themeMode, ')
           ..write('coachmarkSeen: $coachmarkSeen, ')
+          ..write('homeCoachmarkSeen: $homeCoachmarkSeen, ')
+          ..write('progressCoachmarkSeen: $progressCoachmarkSeen, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -4772,6 +4886,8 @@ typedef $$UserSettingsTableTableCreateCompanionBuilder =
       Value<bool> hapticFeedback,
       Value<String> themeMode,
       Value<bool> coachmarkSeen,
+      Value<bool> homeCoachmarkSeen,
+      Value<bool> progressCoachmarkSeen,
       Value<DateTime> updatedAt,
     });
 typedef $$UserSettingsTableTableUpdateCompanionBuilder =
@@ -4783,6 +4899,8 @@ typedef $$UserSettingsTableTableUpdateCompanionBuilder =
       Value<bool> hapticFeedback,
       Value<String> themeMode,
       Value<bool> coachmarkSeen,
+      Value<bool> homeCoachmarkSeen,
+      Value<bool> progressCoachmarkSeen,
       Value<DateTime> updatedAt,
     });
 
@@ -4827,6 +4945,16 @@ class $$UserSettingsTableTableFilterComposer
 
   ColumnFilters<bool> get coachmarkSeen => $composableBuilder(
     column: $table.coachmarkSeen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get homeCoachmarkSeen => $composableBuilder(
+    column: $table.homeCoachmarkSeen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get progressCoachmarkSeen => $composableBuilder(
+    column: $table.progressCoachmarkSeen,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4880,6 +5008,16 @@ class $$UserSettingsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get homeCoachmarkSeen => $composableBuilder(
+    column: $table.homeCoachmarkSeen,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get progressCoachmarkSeen => $composableBuilder(
+    column: $table.progressCoachmarkSeen,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -4923,6 +5061,16 @@ class $$UserSettingsTableTableAnnotationComposer
 
   GeneratedColumn<bool> get coachmarkSeen => $composableBuilder(
     column: $table.coachmarkSeen,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get homeCoachmarkSeen => $composableBuilder(
+    column: $table.homeCoachmarkSeen,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get progressCoachmarkSeen => $composableBuilder(
+    column: $table.progressCoachmarkSeen,
     builder: (column) => column,
   );
 
@@ -4977,6 +5125,8 @@ class $$UserSettingsTableTableTableManager
                 Value<bool> hapticFeedback = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
                 Value<bool> coachmarkSeen = const Value.absent(),
+                Value<bool> homeCoachmarkSeen = const Value.absent(),
+                Value<bool> progressCoachmarkSeen = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => UserSettingsTableCompanion(
                 id: id,
@@ -4986,6 +5136,8 @@ class $$UserSettingsTableTableTableManager
                 hapticFeedback: hapticFeedback,
                 themeMode: themeMode,
                 coachmarkSeen: coachmarkSeen,
+                homeCoachmarkSeen: homeCoachmarkSeen,
+                progressCoachmarkSeen: progressCoachmarkSeen,
                 updatedAt: updatedAt,
               ),
           createCompanionCallback:
@@ -4997,6 +5149,8 @@ class $$UserSettingsTableTableTableManager
                 Value<bool> hapticFeedback = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
                 Value<bool> coachmarkSeen = const Value.absent(),
+                Value<bool> homeCoachmarkSeen = const Value.absent(),
+                Value<bool> progressCoachmarkSeen = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => UserSettingsTableCompanion.insert(
                 id: id,
@@ -5006,6 +5160,8 @@ class $$UserSettingsTableTableTableManager
                 hapticFeedback: hapticFeedback,
                 themeMode: themeMode,
                 coachmarkSeen: coachmarkSeen,
+                homeCoachmarkSeen: homeCoachmarkSeen,
+                progressCoachmarkSeen: progressCoachmarkSeen,
                 updatedAt: updatedAt,
               ),
           withReferenceMapper: (p0) => p0

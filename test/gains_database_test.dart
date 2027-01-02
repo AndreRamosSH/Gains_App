@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,9 +23,9 @@ void main() {
 
     group('Esquema y configuración SQLite', () {
       test(
-        'expone schemaVersion 1, tablas esperadas, índices y PRAGMA foreign_keys = ON',
+        'expone schemaVersion 2, tablas esperadas, índices y PRAGMA foreign_keys = ON',
         () async {
-          expect(db.schemaVersion, 1);
+          expect(db.schemaVersion, 2);
 
           final foreignKeysRow = await db
               .customSelect('PRAGMA foreign_keys')
@@ -34,7 +35,7 @@ void main() {
           final userVersionRow = await db
               .customSelect('PRAGMA user_version')
               .getSingle();
-          expect(userVersionRow.read<int>('user_version'), 1);
+          expect(userVersionRow.read<int>('user_version'), 2);
 
           final tables = await db
               .customSelect(
@@ -101,7 +102,7 @@ void main() {
           final inserted = await db.select(db.userProfiles).getSingle();
           expect(inserted.id, 1);
           expect(inserted.name, 'André');
-          expect(inserted.membershipExpiry, '28 OCT');
+          expect(inserted.membershipExpiry, '');
           expect(inserted.weightKg, 78.0);
 
           await (db.update(
@@ -154,8 +155,10 @@ void main() {
           expect(defaults.restTimerSeconds, 90);
           expect(defaults.autoStartRest, isTrue);
           expect(defaults.hapticFeedback, isTrue);
-          expect(defaults.themeMode, 'system');
+          expect(defaults.themeMode, 'light');
           expect(defaults.coachmarkSeen, isFalse);
+          expect(defaults.homeCoachmarkSeen, isFalse);
+          expect(defaults.progressCoachmarkSeen, isFalse);
 
           await db
               .into(db.userSettingsTable)
@@ -168,6 +171,8 @@ void main() {
                   hapticFeedback: Value(false),
                   themeMode: Value('dark'),
                   coachmarkSeen: Value(true),
+                  homeCoachmarkSeen: Value(true),
+                  progressCoachmarkSeen: Value(true),
                 ),
               );
 
@@ -178,6 +183,8 @@ void main() {
           expect(updated.hapticFeedback, isFalse);
           expect(updated.themeMode, 'dark');
           expect(updated.coachmarkSeen, isTrue);
+          expect(updated.homeCoachmarkSeen, isTrue);
+          expect(updated.progressCoachmarkSeen, isTrue);
 
           await expectLater(
             () =>
@@ -770,7 +777,7 @@ void main() {
         final defaultDb = container.read(gainsDatabaseProvider);
 
         expect(defaultDb, isA<GainsDatabase>());
-        expect(defaultDb.schemaVersion, 1);
+        expect(defaultDb.schemaVersion, 2);
 
         final fk = await defaultDb
             .customSelect('PRAGMA foreign_keys')
@@ -784,6 +791,116 @@ void main() {
           () => defaultDb.select(defaultDb.userSettingsTable).get(),
           throwsA(anything),
         );
+      },
+    );
+  });
+
+  group('Migración Drift v1 -> v2', () {
+    test(
+      'onUpgrade agrega home_coachmark_seen y progress_coachmark_seen preservando coachmark_seen y datos existentes',
+      () async {
+        final executor = NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 1;');
+            rawDb.execute('''
+              CREATE TABLE user_profiles (
+                id INTEGER NOT NULL DEFAULT 1,
+                name TEXT NOT NULL,
+                avatar TEXT NOT NULL,
+                age INTEGER NOT NULL,
+                height_cm INTEGER NOT NULL,
+                weight_kg REAL NOT NULL,
+                target_weight_kg REAL NOT NULL,
+                training_days INTEGER NOT NULL,
+                membership_expiry TEXT NOT NULL DEFAULT '28 OCT',
+                updated_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)),
+                PRIMARY KEY (id),
+                CHECK (id = 1)
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE user_settings (
+                id INTEGER NOT NULL DEFAULT 1,
+                weight_unit TEXT NOT NULL DEFAULT 'kg',
+                rest_timer_seconds INTEGER NOT NULL DEFAULT 90,
+                auto_start_rest INTEGER NOT NULL DEFAULT 1 CHECK (auto_start_rest IN (0, 1)),
+                haptic_feedback INTEGER NOT NULL DEFAULT 1 CHECK (haptic_feedback IN (0, 1)),
+                theme_mode TEXT NOT NULL DEFAULT 'system',
+                coachmark_seen INTEGER NOT NULL DEFAULT 0 CHECK (coachmark_seen IN (0, 1)),
+                updated_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)),
+                PRIMARY KEY (id),
+                CHECK (id = 1),
+                CHECK (weight_unit IN ('kg', 'lb')),
+                CHECK (theme_mode IN ('light', 'dark', 'system'))
+              );
+            ''');
+            rawDb.execute('''
+              INSERT INTO user_profiles (
+                id, name, avatar, age, height_cm, weight_kg, target_weight_kg, training_days, membership_expiry
+              ) VALUES (1, 'Sofía', 'Femenino', 27, 165, 61.5, 58.0, 5, '15 NOV');
+            ''');
+            rawDb.execute('''
+              INSERT INTO user_settings (
+                id, weight_unit, rest_timer_seconds, auto_start_rest, haptic_feedback, theme_mode, coachmark_seen
+              ) VALUES (1, 'lb', 120, 0, 1, 'dark', 1);
+            ''');
+          },
+        );
+
+        final migratedDb = GainsDatabase(executor);
+        addTearDown(migratedDb.close);
+
+        final versionRow = await migratedDb
+            .customSelect('PRAGMA user_version')
+            .getSingle();
+        expect(versionRow.read<int>('user_version'), 2);
+
+        final columns = await migratedDb
+            .customSelect("PRAGMA table_info('user_settings')")
+            .get();
+        final columnNames = columns.map((r) => r.read<String>('name')).toSet();
+        expect(
+          columnNames,
+          containsAll({
+            'coachmark_seen',
+            'home_coachmark_seen',
+            'progress_coachmark_seen',
+          }),
+        );
+
+        final settings = await migratedDb
+            .select(migratedDb.userSettingsTable)
+            .getSingle();
+        expect(settings.weightUnit, 'lb');
+        expect(settings.restTimerSeconds, 120);
+        expect(settings.autoStartRest, isFalse);
+        expect(settings.hapticFeedback, isTrue);
+        expect(settings.themeMode, 'dark');
+        expect(settings.coachmarkSeen, isTrue);
+        expect(settings.homeCoachmarkSeen, isFalse);
+        expect(settings.progressCoachmarkSeen, isFalse);
+
+        final profile = await migratedDb
+            .select(migratedDb.userProfiles)
+            .getSingle();
+        expect(profile.name, 'Sofía');
+        expect(profile.membershipExpiry, '15 NOV');
+        expect(profile.weightKg, 61.5);
+
+        await (migratedDb.update(
+          migratedDb.userSettingsTable,
+        )..where((t) => t.id.equals(1))).write(
+          const UserSettingsTableCompanion(
+            homeCoachmarkSeen: Value(true),
+            progressCoachmarkSeen: Value(true),
+          ),
+        );
+        final updatedSettings = await migratedDb
+            .select(migratedDb.userSettingsTable)
+            .getSingle();
+        expect(updatedSettings.homeCoachmarkSeen, isTrue);
+        expect(updatedSettings.progressCoachmarkSeen, isTrue);
+        expect(updatedSettings.coachmarkSeen, isTrue);
       },
     );
   });

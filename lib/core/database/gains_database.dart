@@ -40,7 +40,7 @@ class GainsDatabase extends _$GainsDatabase {
   );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -48,7 +48,16 @@ class GainsDatabase extends _$GainsDatabase {
       await m.createAll();
     },
     onUpgrade: (Migrator m, int from, int to) async {
-      // Esquema v1 inicial; las migraciones incrementales se agregarán aquí.
+      if (from < 2) {
+        await m.addColumn(
+          userSettingsTable,
+          userSettingsTable.homeCoachmarkSeen,
+        );
+        await m.addColumn(
+          userSettingsTable,
+          userSettingsTable.progressCoachmarkSeen,
+        );
+      }
     },
     beforeOpen: (OpeningDetails details) async {
       await customStatement('PRAGMA foreign_keys = ON');
